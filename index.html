@@ -73,7 +73,9 @@ body.night #sun { background: #fff6cf; box-shadow: 0 0 0 12px rgb(255 246 207 / 
 body.night :is(#ask .words, #previous) { color: var(--paper); }
 .quiz #question { font-size: clamp(25px, 7vw, 31px); }
 .pair { display: flex; gap: 13px; }
-.pair > * { flex: 1; padding-inline: 4px; font-size: clamp(16px, 4.8vw, 19px); }
+:is(.pair, .games) > * { flex: 1; padding-inline: 4px; font-size: clamp(16px, 4.8vw, 19px); }
+.games { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.games > * { padding-block: 12px; }
 .quiz #choices { grid-template-columns: 1fr 1fr; }
 .quiz #choices button { padding-inline: 10px; font-size: clamp(16px, 4.8vw, 19px); }
 #question { font-size: clamp(29px, 8.4vw, 38px); line-height: 1.3; text-wrap: balance; }
@@ -115,7 +117,7 @@ body.night :is(#ask .words, #previous) { color: var(--paper); }
 #match .name { font-size: clamp(30px, 9vw, 40px); }
 #match .ground { padding-top: 0; }
 #match .sheet { display: grid; align-content: center; min-height: 130px; padding-block: 12px; }
-body.night :is(#match, #merge) :is(header, .credit) { color: var(--paper); }
+body.night :is(#match, #merge, #stairs) :is(header, .credit, .ground, #stairs-count) { color: var(--paper); }
 #cards { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; width: min(100% - 28px, 48dvh); margin: 14px auto; }
 #cards button { position: relative; display: grid; place-items: center; aspect-ratio: 1; padding: 0; border-radius: 16px; }
 #cards img { width: 125%; }
@@ -130,11 +132,12 @@ body.night :is(#match, #merge) :is(header, .credit) { color: var(--paper); }
 /* 조아용 합치기. 길이는 모두 통 너비에 견준 값(cqw)이라 화면이 작아도 규칙이 같다. 24와 120은 quiz.js 의 HANG 두 배와 DEPTH */
 #merge { --wide: min(100% - 20px, (100dvh - 176px) / 1.44); align-items: center; }
 #merge > * { width: var(--wide); }
-#merge header { display: grid; grid-template-columns: 1fr auto 1fr auto; align-items: center; gap: 8px; height: 62px; }
-#merge header p { line-height: 1.15; font-size: 13px; white-space: nowrap; }
+:is(#merge, #stairs) header { display: grid; align-items: center; gap: 8px; }
+#merge header { grid-template-columns: 1fr auto 1fr auto; height: 62px; }
+:is(#merge, #stairs) header p { line-height: 1.15; font-size: 13px; white-space: nowrap; }
 #merge header b { display: block; font: 400 27px/1 Jua, sans-serif; }
-#merge h2 { font-size: clamp(15px, 5.3vw, 20px); }
-#sound { width: 40px; padding: 6px 0; border-radius: 12px; font-size: 18px; }
+:is(#merge, #stairs) h2 { font-size: clamp(15px, 5.3vw, 20px); }
+.sound { width: 40px; padding: 6px 0; border-radius: 12px; font-size: 18px; }
 #next-ball { container-type: inline-size; justify-self: end; position: relative; width: 44px; height: 44px; }
 #next-ball::before { content: '다음'; position: absolute; right: 100%; top: 50%; translate: -4px -50%; font-size: 13px; white-space: nowrap; }
 @media (max-width: 340px) { #next-ball::before { display: none; } }
@@ -164,15 +167,44 @@ body.night :is(#match, #merge) :is(header, .credit) { color: var(--paper); }
 #merge .actions { margin-top: 10px; }
 #merge .actions .button { padding-block: 9px; font-size: 17px; }
 #merge .sheet { min-height: 56px; padding: 8px 14px; display: grid; align-content: center; font-size: 16px; line-height: 1.4; }
-#merge-end { position: absolute; z-index: 2; top: 24dvh; padding: 20px 18px; border-radius: 22px; background: var(--paper); text-align: center; box-shadow: 0 0 0 4px var(--ink); }
-#merge > #merge-end { width: min(300px, 86%); }
-#merge-end h3 { font: 400 22px/1.3 Jua, sans-serif; }
-#merge-total { font: 400 44px/1.2 Jua, sans-serif; }
-#merge-end button { margin-top: 12px; }
+.end { position: absolute; z-index: 2; top: 24dvh; padding: 20px 18px; border-radius: 22px; background: var(--paper); text-align: center; box-shadow: 0 0 0 4px var(--ink); }
+section > .end { width: min(300px, 86%); }
+.end h3 { font: 400 22px/1.3 Jua, sans-serif; }
+.total { font: 400 44px/1.2 Jua, sans-serif; }
+.end button { margin-top: 12px; }
+
+/* 조아용 계단 오르기. 한 칸은 quiz.js 의 lay·look 에서 가로 12, 세로 10.5(cqw). 조아용은 가만히 있고 계단이 내려온다 */
+#stairs { height: 100dvh; min-height: 480px; padding: 0 10px; }
+#stairs header { grid-template-columns: 1fr auto 1fr; height: 56px; }
+#stairs .sound { justify-self: end; }
+#bar { height: 16px; border: 3px solid var(--ink); border-radius: 99px; background: var(--paper); overflow: hidden; }
+#gauge { height: 100%; background: var(--hill-deep); transform-origin: left; }
+#gauge.low { background: #e0483e; }
+#field { container-type: inline-size; position: relative; flex: 1; margin: 0 -10px; overflow: clip; touch-action: none; user-select: none; -webkit-user-select: none; }
+#world { position: absolute; left: 50%; bottom: 30%; transition: translate .09s linear; }
+.stair { position: absolute; width: 13cqw; height: 4cqw; translate: -50% 100%; border: 3px solid var(--ink); border-radius: 8px; }
+#hero { position: absolute; left: 50%; bottom: 30%; width: 0; height: 0; }
+#hero img { position: absolute; bottom: -1.2cqw; left: -16.3cqw; width: 32cqw; max-width: none; pointer-events: none; }
+#facing {
+  position: absolute; left: 0; top: 6cqw; translate: -50% 0; width: 36px; height: 36px; border-radius: 50%;
+  display: grid; place-content: center; background: var(--horn); border: 3px solid var(--ink); font: 700 20px/1 sans-serif;
+}
+#stairs-count { position: absolute; inset: 12px 0 auto; text-align: center; font: 400 64px/1 Jua, sans-serif; }
+#banner { position: absolute; top: 84px; left: 50%; translate: -50% 0; width: max-content; max-width: 90%; padding: 8px 18px; border-radius: 18px; background: var(--paper); font: 400 20px/1.35 Jua, sans-serif; text-align: center; white-space: pre-line; }
+#banner:empty { display: none; }
+#pads { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; padding: 10px 0; }
+#pads button { height: 92px; padding: 0; font-size: 22px; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+#stairs .ground { margin: 0; padding: 0 0 calc(8px + env(safe-area-inset-bottom)); text-align: center; }
+#stairs .ground a { color: inherit; }
+#stairs .credit { margin-top: 4px; }
+#stairs.playing .ground { visibility: hidden; } /* 빠르게 누르다 처음으로 나가지 않게 */
+#stairs .end { left: 50%; translate: -50% 0; top: 12dvh; }
+#stairs-end .place { margin-top: 12px; text-align: left; font-size: 21px; }
+#stairs-hint { text-align: left; font-size: 15px; line-height: 1.4; }
 
 .credit { margin-top: 12px; font-size: 13px; text-align: center; }
 
-@media (prefers-reduced-motion: reduce) { :root, body, #scene div, #ask .words, #cards button::before { transition: none; } .ring, .points, .danger #well { animation: none; } }
+@media (prefers-reduced-motion: reduce) { :root, body, #scene div, #ask .words, #cards button::before, #world { transition: none; } .ring, .points, .danger #well { animation: none; } }
 </style>
 </head>
 <body>
@@ -187,10 +219,11 @@ body.night :is(#match, #merge) :is(header, .credit) { color: var(--paper); }
     <div class="ground">
       <div class="actions">
         <a class="button main" href="#1">시작해용</a>
-        <div class="pair">
-          <a class="button" href="#quiz">여기<br>어디용?</a>
-          <a class="button" href="#match">조아용<br>짝 맞추기</a>
-          <a class="button" href="#merge">조아용<br>합치기</a>
+        <div class="games">
+          <a class="button" href="#stairs">계단 오르기</a>
+          <a class="button" href="#merge">조아용 합치기</a>
+          <a class="button" href="#match">조아용 짝 맞추기</a>
+          <a class="button" href="#quiz">여기 어디용?</a>
         </div>
       </div>
       <p class="credit">조아용 그림: 용인특례시 (공공누리 제4유형)<br>배경 그림: AI(Gemini)로 제작<br>시험용 페이지예용. 용인시 공식 서비스가 아니에용</p>
@@ -298,7 +331,7 @@ body.night :is(#match, #merge) :is(header, .credit) { color: var(--paper); }
       <p><b id="merge-score"></b><span id="merge-best"></span></p>
       <h2 tabindex="-1">조아용 합치기</h2>
       <div id="next-ball" aria-hidden="true"></div>
-      <button id="sound"></button>
+      <button class="sound"></button>
     </header>
     <div id="box" tabindex="0" role="application" aria-label="왼쪽과 오른쪽 화살표로 옮기고 스페이스로 내려용">
       <div id="well"></div>
@@ -309,9 +342,9 @@ body.night :is(#match, #merge) :is(header, .credit) { color: var(--paper); }
         <circle cx="146" cy="58" r="5" fill="#ffd95a" stroke-width="3"/>
       </svg>
     </div>
-    <div id="merge-end" hidden>
+    <div id="merge-end" class="end" hidden>
       <h3 id="merge-name"></h3>
-      <p id="merge-total"></p>
+      <p id="merge-total" class="total"></p>
       <p id="merge-left"></p>
       <button id="again-merge" class="main">한 번 더!</button>
       <button id="share-merge"></button>
@@ -325,6 +358,38 @@ body.night :is(#match, #merge) :is(header, .credit) { color: var(--paper); }
       </div>
       <div class="actions"><a class="button" href="#">처음으로</a></div>
       <p class="credit">조아용 그림: 용인특례시 (공공누리 제4유형)<br>배경 그림: AI(Gemini)로 제작</p>
+    </div>
+  </section>
+
+  <section id="stairs" hidden>
+    <header>
+      <p id="stairs-best"></p>
+      <h2 tabindex="-1">조아용 계단 오르기</h2>
+      <button class="sound"></button>
+    </header>
+    <div id="bar" aria-hidden="true"><div id="gauge"></div></div>
+    <div id="field">
+      <p id="stairs-count"></p>
+      <div id="world" aria-hidden="true"></div>
+      <div id="hero"><img src="img/sinna.png" alt="" draggable="false"><span id="facing" aria-hidden="true"></span></div>
+      <p id="banner" aria-live="polite"></p>
+    </div>
+    <div id="pads">
+      <button id="turn">방향 바꾸기</button>
+      <button id="climb" class="main">오르기</button>
+    </div>
+    <div class="ground">
+      <a href="#">처음으로</a>
+      <p class="credit">조아용 그림: 용인특례시 (공공누리 제4유형)<br>배경 그림: AI(Gemini)로 제작</p>
+    </div>
+    <div id="stairs-end" class="end" hidden>
+      <h3 id="stairs-name"></h3>
+      <p id="stairs-total" class="total"></p>
+      <p id="stairs-who"></p>
+      <a id="stairs-place" class="place" target="_blank"></a>
+      <p id="stairs-hint"></p>
+      <button id="again-stairs" class="main">한 번 더!</button>
+      <button id="share-stairs"></button>
     </div>
   </section>
 
@@ -343,7 +408,7 @@ body.night :is(#match, #merge) :is(header, .credit) { color: var(--paper); }
     </div>
   </section>
 </main>
-<script src="content.js?v=21d03307"></script>
-<script src="quiz.js?v=19d3fe30"></script>
+<script src="content.js?v=7584c99a"></script>
+<script src="quiz.js?v=9a0d9f76"></script>
 </body>
 </html>

@@ -5,8 +5,8 @@ const fs = require('node:fs');
 const vm = require('node:vm');
 
 const read = name => fs.readFileSync(`${__dirname}/${name}`, 'utf8');
-const { NEWS, QUESTIONS, RESULTS, PLACES, BALLS, ALBUM, SIZES, DEPTH, SMALL, pick, quizOf, moreOf, spotOf, newGame, drop, tick } = vm.runInNewContext(
-  `${read('content.js')}\n${read('quiz.js')}\n({ NEWS, QUESTIONS, RESULTS, PLACES, BALLS, ALBUM, SIZES, DEPTH, SMALL, pick, quizOf, moreOf, spotOf, newGame, drop, tick })`);
+const { NEWS, QUESTIONS, RESULTS, PLACES, BALLS, ALBUM, SIZES, DEPTH, SMALL, pick, quizOf, moreOf, spotOf, newGame, drop, tick, CLIMB, POWER, paceOf, turnsAt } = vm.runInNewContext(
+  `${read('content.js')}\n${read('quiz.js')}\n({ NEWS, QUESTIONS, RESULTS, PLACES, BALLS, ALBUM, SIZES, DEPTH, SMALL, pick, quizOf, moreOf, spotOf, newGame, drop, tick, CLIMB, POWER, paceOf, turnsAt })`);
 
 for (const axis of [0, 1, 2]) {
   assert.equal(QUESTIONS.filter(q => q.axis === axis).length, 3, `갈래 ${axis} 질문은 3개여야 해용`);
@@ -53,6 +53,22 @@ BALLS.forEach(({ id, name, place, link, hint }, i) => {
   }
   drops.sort((a, b) => a - b);
   assert(drops[4] >= 55 && drops[4] <= 105, `아무렇게나 놓을 때 끝나는 때가 55~105번을 벗어났어용: ${drops}`);
+}
+for (const name of CLIMB) assert(PLACES.some(place => place.name === name), `계단 오르기 장소가 장소 맞히기에 없어용: ${name}`);
+assert(!turnsAt(3, 3, 0) && turnsAt(4, 1, 0) && turnsAt(4, 6, 0.99), '처음 세 칸은 곧고, 같은 쪽은 여섯 칸까지여야 해용');
+{
+  // 1초에 speed 칸씩 틀리지 않고 누르는 사람이 힘이 빠져 끝나는 계단
+  const reach = speed => {
+    let n = 0;
+    for (let power = POWER; n < 9999; n++) {
+      power -= paceOf(n) / speed;
+      if (power <= 0) break;
+      power = Math.min(POWER, power + 1);
+    }
+    return n;
+  };
+  const ends = [2, 3, 4].map(reach);
+  assert(ends[0] >= 20 && ends[0] < ends[1] && ends[1] < ends[2] && ends[2] < 400, `계단 오르기가 너무 쉽거나 어려워용: ${ends}`);
 }
 // 파일을 고치면 꼬리표도 바뀌어야, 전에 온 사람의 브라우저가 옛 파일을 섞어 쓰지 않는다.
 for (const file of ['content.js', 'quiz.js']) {

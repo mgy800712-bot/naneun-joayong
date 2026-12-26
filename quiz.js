@@ -132,6 +132,14 @@ function tick(game) {
   return merged;
 }
 
+// 조아용 계단 오르기. 남은 힘은 8칸 어치이고, 한 칸 오르면 한 칸 어치가 찬다.
+const POWER = 8;
+const FLOOR = 20; // 계단 이만큼마다 용인 장소를 지난다
+// 1초에 줄어드는 힘. 자동으로 해 보니 1초에 2칸 남짓 누르면 34계단, 3칸 남짓이면 66계단, 4칸 반이면 138계단쯤에서 끝난다.
+const paceOf = n => 1.8 + 3.7 * n / (n + 110);
+// n번째 계단에서 방향이 바뀌는지. run 은 같은 쪽으로 이어진 칸 수, chance 는 0~1 사이의 아무 수
+const turnsAt = (n, run, chance) => n > 3 && (run >= 6 || chance < Math.min(0.3 + n / 1000, 0.5));
+
 if (typeof document !== 'undefined') {
   const $ = id => document.getElementById(id);
 
@@ -193,6 +201,7 @@ if (typeof document !== 'undefined') {
       marks: saved.day === day ? saved.marks : [],
       album: (saved.album || []).filter(id => ALBUM.some(friend => friend.id === id)),
       record: saved.record || 0, // 조아용 합치기에서 가장 높은 점수
+      climb: saved.climb || 0, // 계단 오르기에서 가장 높이 오른 계단 수
       quiet: !!saved.quiet,
     };
   };
@@ -562,10 +571,153 @@ if (typeof document !== 'undefined') {
     show('merge');
     requestAnimationFrame(frame);
   };
+
+  // 조아용 계단 오르기: 두 단추 모두 한 칸을 오른다. 하나는 가던 쪽으로, 하나는 방향을 바꿔서.
+  let climbing; // 지금 하는 판
+  const showStairs = () => {
+    const world = $('world');
+    const game = climbing = {};
+    const { climb } = load();
+    const spots = CLIMB.map(name => PLACES.find(place => place.name === name));
+    const path = [0]; // 계단마다의 가로 자리
+    let n = 0;
+    let way = 1;
+    let run = 0;
+    let facing = 1;
+    let power = POWER;
+    let state = 'ready';
+    let last;
+
+    const build = () => {
+      while (path.length < n + 16) {
+        const i = path.length;
+        if (turnsAt(i, run, Math.random())) {
+          way = -way;
+          run = 0;
+        }
+        run++;
+        path.push(path[i - 1] + way);
+        lay(i);
+      }
+      while (world.children.length > 22) world.firstChild.remove();
+    };
+    const lay = i => {
+      const stair = document.createElement('div');
+      stair.className = 'stair';
+      stair.style.background = i && i % FLOOR === 0 ? 'var(--horn)' : `hsl(${190 + Math.floor(i / FLOOR) * 50} 75% 82%)`; // 층마다 다른 색
+      stair.style.left = `${path[i] * 12}cqw`;
+      stair.style.bottom = `${i * 10.5}cqw`;
+      world.append(stair);
+    };
+    const look = (x, y) => { world.style.translate = `${-x * 12}cqw ${y * 10.5}cqw`; };
+    const face = () => {
+      $('facing').textContent = facing > 0 ? '↗' : '↖';
+    };
+    const count = () => {
+      $('stairs-count').textContent = n;
+      $('gauge').style.scale = `${power / POWER} 1`;
+      $('gauge').classList.toggle('low', power < POWER * 0.35);
+    };
+    const step = turn => {
+      if (climbing !== game || state === 'over') return;
+      if (state === 'ready') {
+        state = 'run';
+        $('stairs').classList.add('playing');
+        $('banner').textContent = '';
+        requestAnimationFrame(frame);
+      }
+      if (turn) {
+        facing = -facing;
+        face();
+      }
+      if (path[n + 1] !== path[n] + facing) {
+        look(path[n] + facing, n + 0.6);
+        return finish(true);
+      }
+      n++;
+      power = Math.min(POWER, power + 1);
+      build();
+      look(path[n], n);
+      count();
+      $('hero').animate([{ translate: '0 0' }, { translate: '0 -5cqw' }, { translate: '0 0' }], 110);
+      if (n % FLOOR) {
+        beep((turn ? 294 : 262) * 2 ** ([0, 2, 4, 7, 9][n % 5] / 12), 0.08, 0.07);
+        navigator.vibrate?.(6);
+        return;
+      }
+      $('banner').textContent = `${spots[(n / FLOOR - 1) % spots.length].name} 도착!`;
+      $('banner').animate([{ opacity: 0, scale: 0.6 }, { opacity: 1, scale: 1, offset: 0.12 }, { opacity: 1, offset: 0.8 }, { opacity: 0 }], { duration: 1800, fill: 'forwards' });
+      setSky(Math.min(n / FLOOR, SKY.length - 1));
+      beep(523, 0.16, 0.3);
+      navigator.vibrate?.(40);
+    };
+    const frame = time => {
+      if (climbing !== game || state !== 'run' || $('stairs').hidden) return;
+      power -= paceOf(n) * Math.min((time - (last ?? time)) / 1000, 0.05); // 다른 창을 보고 와도 힘이 한꺼번에 빠지지 않게
+      last = time;
+      count();
+      if (power <= 0) return finish(false);
+      requestAnimationFrame(frame);
+    };
+    const finish = fell => {
+      state = 'over';
+      const saving = load();
+      if (n > climb) save({ ...saving, climb: n });
+      if (fell) $('hero').animate([{ translate: '0 0' }, { translate: '0 -6cqw', offset: 0.2 }, { translate: '0 130cqw' }], { duration: 700, easing: 'ease-in', fill: 'forwards' });
+      beep(150, 0.16, 0.35);
+      navigator.vibrate?.(90);
+      const floor = Math.floor(n / FLOOR);
+      const ahead = spots[floor % spots.length];
+      $('stairs-name').textContent = fell ? '앗, 헛디뎠어용!' : '힘이 다 빠졌어용!';
+      $('stairs-total').textContent = `${n}계단`;
+      showSpot('stairs', `${n > climb ? '새 기록이에용! ' : ''}${ahead.name}까지 ${FLOOR - n % FLOOR}계단!`,
+        floor ? { ...spots[(floor - 1) % spots.length], place: spots[(floor - 1) % spots.length].name } : undefined);
+      $('share-stairs').textContent = '기록 자랑하기';
+      $('share-stairs').onclick = () => share($('share-stairs'),
+        `조아용 계단 오르기 ${n}계단!\n${floor ? `${spots[(floor - 1) % spots.length].name}까지 올랐어용\n` : ''}`);
+      // 빠르게 누르던 손가락이 단추를 잘못 누르지 않게 조금 뒤에 연다
+      setTimeout(() => {
+        if (climbing !== game || $('stairs').hidden) return;
+        $('stairs').classList.remove('playing');
+        $('stairs-end').hidden = false;
+        $('again-stairs').focus({ preventScroll: true });
+      }, 800);
+    };
+
+    for (const [id, turn] of [['turn', true], ['climb', false]]) {
+      $(id).onpointerdown = () => step(turn); // 손을 뗄 때까지 기다리지 않아야 빠르게 누를 수 있다
+      $(id).onclick = event => {
+        audio?.resume(); // 아이폰은 눌렀다 뗀 다음에야 소리를 허락한다
+        if (!event.detail) step(turn); // 자판으로 누를 때
+      };
+    }
+    $('stairs').onkeydown = event => {
+      const turn = { ArrowLeft: true, ArrowRight: false }[event.key];
+      if (turn === undefined || event.repeat) return;
+      event.preventDefault();
+      step(turn);
+    };
+    $('stairs').classList.remove('playing');
+    $('stairs-end').hidden = true;
+    $('stairs-best').textContent = `최고 ${climb}`;
+    $('hero').getAnimations().concat($('banner').getAnimations()).forEach(animation => animation.cancel());
+    $('banner').textContent = '두 단추 모두 한 칸씩 올라가용.\n계단을 보고 빠르게 눌러용!';
+    world.replaceChildren();
+    lay(0);
+    build();
+    look(0, 0);
+    face();
+    count();
+    setSky(0);
+    show('stairs');
+  };
+
   const showSound = () => {
     const { quiet } = load();
-    $('sound').textContent = quiet ? '🔇' : '🔊';
-    $('sound').ariaLabel = quiet ? '소리 켜기' : '소리 끄기';
+    document.querySelectorAll('.sound').forEach(button => {
+      button.textContent = quiet ? '🔇' : '🔊';
+      button.ariaLabel = quiet ? '소리 켜기' : '소리 끄기';
+    });
   };
 
   const showResult = result => {
@@ -595,6 +747,7 @@ if (typeof document !== 'undefined') {
     if (hash === 'album') return showAlbum();
     if (hash === 'match') return showMatch();
     if (hash === 'merge') return showMerge();
+    if (hash === 'stairs') return showStairs();
     if (QUESTIONS[hash - 1] && answers.length >= hash - 1) return showQuestion(hash - 1);
     setSky(1);
     show('start');
@@ -618,11 +771,14 @@ if (typeof document !== 'undefined') {
   $('next').onclick = route;
   $('again').onclick = showMatch;
   $('again-merge').onclick = showMerge;
-  $('sound').onclick = () => {
-    const state = load();
-    save({ ...state, quiet: !state.quiet });
-    showSound();
-  };
+  $('again-stairs').onclick = showStairs;
+  document.querySelectorAll('.sound').forEach(button => {
+    button.onclick = () => {
+      const state = load();
+      save({ ...state, quiet: !state.quiet });
+      showSound();
+    };
+  });
   showSound();
   addEventListener('hashchange', route);
   route();
