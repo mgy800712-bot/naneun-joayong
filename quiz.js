@@ -449,6 +449,8 @@ if (typeof document !== 'undefined') {
       setTimeout(hang, 450);
     };
     const score = () => {
+      const state = load();
+      if (game.score > state.record) save({ ...state, record: game.score }); // 도중에 나가도 남게
       $('merge-score').textContent = game.score.toLocaleString();
       $('merge-best').textContent = `최고 ${Math.max(record, game.score).toLocaleString()}`;
     };
@@ -492,10 +494,8 @@ if (typeof document !== 'undefined') {
       $('merge-who').textContent = level === BALLS.length - 1 ? `드디어 ${BALLS[level].place} 도착! 정말 대단해용!` : `${BALLS[level].name} 추천! ${BALLS[level].place}`;
     };
     const finish = () => {
-      const state = load();
       const left = BALLS.length - 1 - game.top;
-      const best = game.score > state.record;
-      if (best) save({ ...state, record: game.score });
+      const best = game.score > record;
       held?.element.remove();
       held = undefined;
       $('merge-name').textContent = left ? '줄을 넘었어용!' : `${BALLS.at(-1).place}까지 갔어용!`;
