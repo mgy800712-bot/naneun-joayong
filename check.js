@@ -4,8 +4,8 @@ const fs = require('node:fs');
 const vm = require('node:vm');
 
 const read = name => fs.readFileSync(`${__dirname}/${name}`, 'utf8');
-const { NEWS, QUESTIONS, RESULTS, PLACES, ALBUM, pick, quizOf } = vm.runInNewContext(
-  `${read('content.js')}\n${read('quiz.js')}\n({ NEWS, QUESTIONS, RESULTS, PLACES, ALBUM, pick, quizOf })`);
+const { NEWS, QUESTIONS, RESULTS, PLACES, ALBUM, pick, quizOf, moreOf } = vm.runInNewContext(
+  `${read('content.js')}\n${read('quiz.js')}\n({ NEWS, QUESTIONS, RESULTS, PLACES, ALBUM, pick, quizOf, moreOf })`);
 
 for (const axis of [0, 1, 2]) {
   assert.equal(QUESTIONS.filter(q => q.axis === axis).length, 3, `갈래 ${axis} 질문은 3개여야 해용`);
@@ -53,5 +53,11 @@ for (let day = 20800; day < 21200; day++) {
 }
 assert(Math.min(...position) > 400, `답 자리가 쏠렸어용: ${position}`);
 assert.deepEqual(quizOf(20813), quizOf(20813), '같은 날은 같은 문제여야 해용');
+for (let day = 20800; day < 20860; day++) {
+  const more = moreOf(day, day * 7919);
+  const names = [...quizOf(day), ...quizOf(day + 1), ...more].map(q => q.place.name);
+  assert.equal(new Set(names).size, PLACES.length, '더 풀기는 오늘·내일 문제를 뺀 나머지를 한 번씩 내야 해용');
+  assert(more.length > 0 && more.every(q => q.choices.length === 4 && q.choices.includes(q.place)), '더 풀기 보기가 이상해용');
+}
 
 console.log(`이상 없어용: 결과 8가지가 고르게 나오고, 장소 ${PLACES.length}곳이 ${cycle}일 동안 안 겹치고, 도감은 ${ALBUM.length}명이에용 (답 자리 ${position})`);

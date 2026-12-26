@@ -20,14 +20,23 @@ function shuffle(list, seed) {
   return result;
 }
 
+function questionOf(place, seed) {
+  const others = shuffle(PLACES.filter(p => p.kind === place.kind && p !== place), seed).slice(0, 3);
+  return { place, choices: shuffle([place, ...others], seed) };
+}
+
 function quizOf(day) {
   const order = shuffle(PLACES, 1);
   return Array.from({ length: DAILY }, (_, i) => {
     const seed = day * DAILY + i;
-    const place = order[seed % order.length];
-    const others = shuffle(PLACES.filter(p => p.kind === place.kind && p !== place), seed).slice(0, 3);
-    return { place, choices: shuffle([place, ...others], seed) };
+    return questionOf(order[seed % order.length], seed);
   });
+}
+
+// 더 풀기에 낼 문제. 오늘 푼 것과, 미리 알면 안 되는 내일 것은 뺀다.
+function moreOf(day, seed) {
+  const used = [...quizOf(day), ...quizOf(day + 1)].map(({ place }) => place);
+  return shuffle(PLACES.filter(place => !used.includes(place)), seed).map(place => questionOf(place, seed));
 }
 
 if (typeof document !== 'undefined') {
@@ -97,41 +106,64 @@ if (typeof document !== 'undefined') {
     try { localStorage.setItem('joayong', JSON.stringify(state)); } catch {}
   };
 
+  const askPlace = (count, { place, choices }, onAnswer) => {
+    $('ask').classList.add('quiz');
+    ask(count, place.hint, choices.map(({ name }) => name), i => onAnswer(choices[i] === place));
+  };
+
   const showQuiz = () => {
     const { day, marks } = load();
     if (marks.length >= DAILY) return showToday();
-    const { place, choices } = quizOf(day)[marks.length];
+    const question = quizOf(day)[marks.length];
     setSky(marks.length + 2);
-    $('ask').classList.add('quiz');
     $('previous').textContent = '처음으로';
     $('previous').href = '#';
-    ask(`여기 어디용? ${marks.length + 1} / ${DAILY}`, place.hint, choices.map(({ name }) => name), i => {
+    askPlace(`여기 어디용? ${marks.length + 1} / ${DAILY}`, question, right => {
       const state = load();
       // 자정이 지났거나 다른 창에서 이미 풀었으면 지금 차례의 문제로 다시
       if (state.day !== day || state.marks.length !== marks.length) return showQuiz();
-      const right = choices[i] === place;
       const rest = ALBUM.filter(({ id }) => !state.album.includes(id));
       const friend = right ? rest[Math.floor(Math.random() * rest.length)] : undefined;
       state.marks.push(right);
       if (friend) state.album.push(friend.id);
       save(state);
-      showFound(place, right, friend, state);
+      showFound(question.place, right, friend, state);
     });
   };
 
-  const showFound = (place, right, friend, { marks, album }) => {
+  // 더 풀기: 조아용을 모으지 않고 저장도 하지 않는다. 다 떨어질 때까지 같은 문제가 다시 나오지 않는다.
+  let more = [];
+  let solved = 0;
+  const showMore = () => {
+    const { day, marks } = load();
+    if (marks.length < DAILY) return location.replace('#quiz');
+    if (!more.length) more = moreOf(day, 1 + Math.floor(Math.random() * 2147483645));
+    const question = more.pop();
+    setSky(solved % (SKY.length - 1));
+    $('previous').textContent = '그만 풀기';
+    $('previous').href = '#quiz';
+    askPlace(`더 풀기 ${solved + 1}번째`, question, right => {
+      solved++;
+      showFound(question.place, right);
+    });
+  };
+
+  // state 가 없으면 더 풀기에서 온 것
+  const showFound = (place, right, friend, state) => {
     $('found-who').textContent = right ? '딩동댕! 맞혔어용' : '정답은 여기였어용';
-    $('found-name').textContent = friend ? friend.name : right ? '도감 완성!' : '아쉬워용!';
+    $('found-name').textContent = friend ? friend.name : !right ? '아쉬워용!' : state ? '도감 완성!' : '대단해용!';
     $('found-say').hidden = $('found-picture').hidden = !friend;
     if (friend) {
-      $('found-say').textContent = `도감 ${album.length}번째 친구예용`;
+      $('found-say').textContent = `도감 ${state.album.length}번째 친구예용`;
       $('found-picture').src = `img/${friend.id}.png`;
       $('found-picture').alt = friend.name;
     }
     $('found-place').textContent = place.name;
     $('found-place').href = place.link;
     $('found-hint').textContent = place.hint;
-    $('next').textContent = marks.length < DAILY ? '다음 문제' : '오늘 점수 보기';
+    $('next').textContent = !state || state.marks.length < DAILY ? '다음 문제' : '오늘 점수 보기';
+    $('found-out').textContent = state ? '조아용 도감 보기' : '그만 풀기';
+    $('found-out').href = state ? '#album' : '#quiz';
     show('found');
   };
 
@@ -142,6 +174,7 @@ if (typeof document !== 'undefined') {
     setSky(SKY.length - 1);
     $('score').textContent = `${DAILY}개 중 ${score}개 맞혔어용`;
     $('marks').textContent = row;
+    $('tomorrow').textContent = album.length < ALBUM.length ? '새 조아용은 내일 또 만나용' : '내일 새 문제가 나와용';
     $('to-album').textContent = `조아용 도감 보기 (${album.length} / ${ALBUM.length})`;
     $('share-today').textContent = '점수 자랑하기';
     $('share-today').onclick = () => share($('share-today'),
@@ -198,6 +231,7 @@ if (typeof document !== 'undefined') {
     const result = RESULTS.find(({ id }) => id === hash);
     if (result) return showResult(result);
     if (hash === 'quiz') return showQuiz();
+    if (hash === 'more') return showMore();
     if (hash === 'album') return showAlbum();
     if (QUESTIONS[hash - 1] && answers.length >= hash - 1) return showQuestion(hash - 1);
     setSky(1);
@@ -219,7 +253,7 @@ if (typeof document !== 'undefined') {
     item.append(anchor);
     return item;
   }));
-  $('next').onclick = showQuiz;
+  $('next').onclick = route;
   addEventListener('hashchange', route);
   route();
 }

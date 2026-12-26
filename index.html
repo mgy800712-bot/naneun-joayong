@@ -183,7 +183,7 @@ body.night :is(#ask .words, #previous) { color: var(--paper); }
       </div>
       <div class="actions">
         <button id="next" class="main"></button>
-        <a class="button" href="#album">조아용 도감 보기</a>
+        <a id="found-out" class="button"></a>
       </div>
       <p class="credit">조아용 그림: 용인특례시 (공공누리 제4유형)<br>배경 그림: AI(Gemini)로 제작</p>
     </div>
@@ -194,11 +194,12 @@ body.night :is(#ask .words, #previous) { color: var(--paper); }
       <p>오늘의 문제 끝!</p>
       <h2 id="score" class="name" tabindex="-1"></h2>
       <p id="marks" aria-hidden="true"></p>
-      <p>내일 새 문제가 나와용</p>
+      <p id="tomorrow"></p>
     </header>
     <div class="ground">
       <div class="actions">
         <button id="share-today" class="main"></button>
+        <a class="button" href="#more">문제 더 풀기</a>
         <a id="to-album" class="button" href="#album"></a>
         <a class="button" href="#">처음으로</a>
       </div>
