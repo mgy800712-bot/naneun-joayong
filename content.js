@@ -209,3 +209,29 @@ const FRIENDS = [
   { id: 'heart', name: '하트조아용' },
   { id: 'annyeong', name: '안뇽해용' },
 ];
+
+// 경전철 세우기에 나오는 용인 경전철 역. 이름과 순서는 운영사 노선도(https://ever-line.co.kr)를 따랐다.
+// 장소는 역에서 곧은 거리로 1.8km 안에 있는 곳. 장소 맞히기에 있는 곳은 글과 주소를 거기서 가져온다.
+const STATIONS = [
+  { name: '기흥', place: '백남준아트센터' },
+  { name: '강남대', place: '구갈레스피아공원' },
+  { name: '지석', place: '구갈레스피아 맨발길', link: 'https://itour.yongin.go.kr/map?poiId=TV_0024',
+    hint: '황토랑 화산석 위를 맨발로 걸어 봐용.' },
+  { name: '어정', place: '동백호수공원' },
+  { name: '동백', place: '용인시박물관' },
+  { name: '초당', place: '용인어린이상상의숲' },
+  { name: '삼가', place: '용인미르스타디움' },
+  { name: '시청·용인대', place: '행정타운 맨발걷기길', link: 'https://itour.yongin.go.kr/map?poiId=TV_0026',
+    hint: '시청 옆 석성산 자락이에용. 맨발로 가볍게 올라 봐용.' },
+  { name: '명지대', place: '동산근린공원', link: 'https://itour.yongin.go.kr/map?poiId=TV_0124',
+    hint: '울창한 숲길을 따라 걷는 도심 속 공원이에용.' },
+  { name: '김량장', place: '번암근린공원' },
+  { name: '용인중앙시장', place: '용인중앙시장', link: 'https://itour.yongin.go.kr/map?poiId=SP_0005',
+    hint: '사람 냄새 나는 전통시장이에용. 구경도 하고 맛있는 것도 먹어용.' },
+  { name: '고진', place: '세리팍 위드 용인' },
+  { name: '보평', place: '유방도시숲', link: 'https://itour.yongin.go.kr/map?poiId=TV_0029',
+    hint: '유방동에 있는 아담한 숲이에용. 쉬엄쉬엄 걷기 좋아용.' },
+  { name: '둔전', place: '수풀로 영문리', link: 'https://itour.yongin.go.kr/map?poiId=TV_0097',
+    hint: '물과 숲이 만나는 곳이에용. 걸으며 자연을 배워용.' },
+  { name: '전대·에버랜드', place: '에버랜드' },
+];

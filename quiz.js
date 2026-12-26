@@ -39,9 +39,18 @@ function moreOf(day, seed) {
   return shuffle(PLACES.filter(place => !used.includes(place)), seed).map(place => questionOf(place, seed));
 }
 
-// 성향 조아용의 장소를 한 줄로 알려 주는 글. 장소 맞히기에 있는 곳이면 그 힌트를 같이 쓴다.
-const hintOf = ({ place, hint }) => hint ?? PLACES.find(({ name }) => name === place)?.hint;
+// 조아용이나 역에 딸린 장소의 소개 글(hint)과 주소(link). 따로 적지 않았으면 장소 맞히기에 있는 것을 쓴다.
+const spotOf = item => ({ ...PLACES.find(({ name }) => name === item.place), ...item });
 const randomSeed = () => 1 + Math.floor(Math.random() * 2147483645);
+
+// 경전철 세우기. 길이는 모두 화면 너비를 1로 본 값이고, 뒤로 갈수록 빨라지고 설 자리가 좁아진다.
+// 누르는 때가 0.09초쯤 어긋나는 사람은 7역, 0.04초쯤이면 13역까지 가는 값이다.
+const TRAIN = 0.34;
+const BRAKE = 0.3; // 누르고 나서 멎을 때까지 걸리는 초
+function levelOf(i) {
+  const hard = i / (STATIONS.length - 1);
+  return { speed: 0.45 + 0.55 * hard, room: 0.07 - 0.045 * hard, at: 0.52 + 0.14 * Math.sin(i * 2) };
+}
 
 if (typeof document !== 'undefined') {
   const $ = id => document.getElementById(id);
@@ -103,6 +112,7 @@ if (typeof document !== 'undefined') {
       day,
       marks: saved.day === day ? saved.marks : [],
       album: (saved.album || []).filter(id => ALBUM.some(friend => friend.id === id)),
+      best: saved.best || 0, // 경전철 세우기에서 가장 멀리 간 역 수
     };
   };
   const save = state => {
@@ -212,6 +222,17 @@ if (typeof document !== 'undefined') {
     show('album');
   };
 
+  // 게임 화면 아래 종이에 한 줄 말과, 있으면 용인 장소를 보여 준다.
+  const showSpot = (game, text, item) => {
+    $(`${game}-who`).textContent = text;
+    $(`${game}-place`).hidden = $(`${game}-hint`).hidden = !item;
+    if (!item) return;
+    const { place, link, hint } = spotOf(item);
+    $(`${game}-place`).textContent = place;
+    $(`${game}-place`).href = link;
+    $(`${game}-hint`).textContent = hint;
+  };
+
   // 짝 맞추기: 짝을 찾을 때마다 하루가 흘러, 여덟 쌍을 다 찾으면 밤이 된다.
   const showMatch = () => {
     let open = [];
@@ -221,13 +242,7 @@ if (typeof document !== 'undefined') {
     let closing;
 
     const count = () => { $('match-count').textContent = `${RESULTS.length}쌍 중 ${found}쌍, ${tries}번 뒤집었어용`; };
-    const tell = friend => {
-      $('match-who').textContent = `${friend.name} 추천!`;
-      $('match-place').textContent = friend.place;
-      $('match-place').href = friend.link;
-      $('match-hint').textContent = hintOf(friend);
-      $('match-place').hidden = $('match-hint').hidden = false;
-    };
+    const tell = friend => showSpot('match', `${friend.name} 추천!`, friend);
     const close = () => {
       clearTimeout(closing);
       open.forEach(card => {
@@ -279,11 +294,100 @@ if (typeof document !== 'undefined') {
     setSky(0);
     count();
     $('match-name').textContent = '조아용 짝 맞추기';
-    $('match-who').textContent = '같은 조아용을 두 장씩 찾아 봐용. 찾을 때마다 용인에서 가 볼 곳을 알려 줄게용.';
-    $('match-place').hidden = $('match-hint').hidden = true;
+    showSpot('match', '같은 조아용을 두 장씩 찾아 봐용. 찾을 때마다 용인에서 가 볼 곳을 알려 줄게용.');
     $('share-match').textContent = '기록 자랑하기';
     $('share-match').hidden = $('again').hidden = true;
     show('match');
+  };
+
+  // 경전철 세우기: 역에 세우면 다음 역으로, 세 번 놓치면 끝난다.
+  let running; // 지금 달리는 열차. 새로 달리면 앞의 것은 저절로 멎는다.
+  const showTrain = () => {
+    const stage = $('stage');
+    let passed = 0;
+    let chances = 3;
+    let exact = 0;
+    let brake = () => {};
+
+    const only = (...ids) => ['brake', 'depart', 'share-train', 'again-train'].forEach(id => { $(id).hidden = !ids.includes(id); });
+    const count = () => { $('train-count').textContent = `${passed} / ${STATIONS.length}역 ${'❤️'.repeat(chances)}${'🤍'.repeat(3 - chances)}`; };
+    // 역을 차려 놓고 열차는 왼쪽 바깥에서 기다린다
+    const prepare = () => {
+      const { room, at } = levelOf(passed);
+      const guest = RESULTS[passed % RESULTS.length];
+      stage.style.setProperty('--at', at);
+      stage.style.setProperty('--room', room);
+      $('car').style.translate = '-110%';
+      $('sign').textContent = `${STATIONS[passed].name}역`;
+      $('guest').src = `img/${guest.id}.png`;
+      $('guest').alt = `${guest.name}이 기다려용`;
+      setSky(Math.floor(passed * (SKY.length - 1) / (STATIONS.length - 1)));
+    };
+    const finish = () => {
+      const state = load();
+      const record = passed > state.best;
+      if (record) save({ ...state, best: passed });
+      $('train-name').textContent = passed === STATIONS.length ? '종점 도착!' : '여기까지 왔어용!';
+      $('train-count').textContent = `${passed}역, 딱 맞춤 ${exact}번. ${record ? '새 기록!' : `최고 ${state.best}역`}`;
+      $('share-train').onclick = () => share($('share-train'),
+        `경전철 세우기\n${STATIONS.length}역 중 ${passed}역에 세웠어용! 딱 맞춤 ${exact}번\n`);
+      only('share-train', 'again-train');
+    };
+    const arrive = (off, room) => {
+      const good = Math.abs(off) <= room;
+      if (good) {
+        const perfect = Math.abs(off) <= room / 3;
+        const station = STATIONS[passed++];
+        if (perfect) exact++;
+        showSpot('train', `${station.name}역, ${perfect ? '딱 맞아용!' : '잘 세웠어용!'}`, station);
+      } else {
+        chances--;
+        showSpot('train', `${off < 0 ? '조금 일찍 섰어용.' : '역을 지나쳤어용.'} ${chances ? '다시 해 봐용!' : '다음엔 더 멀리 가용!'}`);
+      }
+      count();
+      const over = !chances || passed === STATIONS.length;
+      $('depart').textContent = good ? '다음 역으로' : '다시 들어가기';
+      // 두 번 누른 사람이 장소를 못 보고 넘어가지 않게 잠깐 뒤에 단추를 바꾼다
+      const mine = running;
+      setTimeout(() => { if (mine === running) over ? finish() : only('depart'); }, 600);
+    };
+    const run = () => {
+      const { speed, room, at } = levelOf(passed);
+      let x = -TRAIN / 2; // 열차 한가운데
+      let now = speed;
+      let braking = false;
+      let last;
+      prepare();
+      only('brake');
+      brake = () => { braking = true; };
+      const step = time => {
+        if (step !== running || $('train').hidden) return;
+        const dt = Math.min((time - (last ?? time)) / 1000, 0.05); // 다른 창을 보고 와도 열차가 건너뛰지 않게
+        last = time;
+        const next = braking ? Math.max(0, now - speed / BRAKE * dt) : now;
+        x += (now + next) / 2 * dt;
+        now = next;
+        $('car').style.translate = `${(x / TRAIN - 0.5) * 100}%`;
+        if (now > 0 && x < 1 + TRAIN / 2) return requestAnimationFrame(step);
+        brake = () => {};
+        arrive(x - at, room);
+      };
+      running = step;
+      requestAnimationFrame(step);
+    };
+
+    running = undefined;
+    stage.onpointerdown = $('brake').onpointerdown = () => brake();
+    $('brake').onclick = () => brake(); // 자판으로 누를 때
+    $('depart').onclick = run;
+    $('depart').textContent = '출발해용';
+    $('share-train').textContent = '기록 자랑하기';
+    $('train-name').textContent = '경전철 세우기';
+    prepare();
+    count();
+    showSpot('train', '누르면 열차가 서서히 멈춰용. 노란 자리에 쏙 세워 봐용. 세 번 놓치면 끝나용.');
+    only('depart');
+    show('train');
   };
 
   const showResult = result => {
@@ -312,6 +416,7 @@ if (typeof document !== 'undefined') {
     if (hash === 'more') return showMore();
     if (hash === 'album') return showAlbum();
     if (hash === 'match') return showMatch();
+    if (hash === 'train') return showTrain();
     if (QUESTIONS[hash - 1] && answers.length >= hash - 1) return showQuestion(hash - 1);
     setSky(1);
     show('start');
@@ -334,6 +439,7 @@ if (typeof document !== 'undefined') {
   }));
   $('next').onclick = route;
   $('again').onclick = showMatch;
+  $('again-train').onclick = showTrain;
   addEventListener('hashchange', route);
   route();
 }

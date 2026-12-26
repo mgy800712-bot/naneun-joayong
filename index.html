@@ -41,7 +41,7 @@ body.night { background-color: #6a5667; }
 body.dusk #scene .dusk, body.night #scene .night { opacity: 1; }
 main { max-width: 480px; margin: auto; }
 section { min-height: 100dvh; display: flex; flex-direction: column; position: relative; }
-h1, h2, button, .button, .say, .place, #friends, #cards { font-family: Jua, 'Malgun Gothic', sans-serif; font-weight: 400; }
+h1, h2, button, .button, .say, .place, #friends, #cards, #sign { font-family: Jua, 'Malgun Gothic', sans-serif; font-weight: 400; }
 [tabindex]:focus { outline: none; }
 button, .button {
   display: block; width: 100%; padding: 17px 20px; border: 0; border-radius: 20px; cursor: pointer;
@@ -73,14 +73,14 @@ body.night #sun { background: #fff6cf; box-shadow: 0 0 0 12px rgb(255 246 207 / 
 body.night :is(#ask .words, #previous) { color: var(--paper); }
 .quiz #question { font-size: clamp(25px, 7vw, 31px); }
 .pair { display: flex; gap: 13px; }
-.pair > * { flex: 1; }
+.pair > * { flex: 1; padding-inline: 4px; font-size: clamp(16px, 4.8vw, 19px); }
 .quiz #choices { grid-template-columns: 1fr 1fr; }
-:is(.quiz #choices button, .pair > *) { padding-inline: 10px; font-size: clamp(16px, 4.8vw, 19px); }
+.quiz #choices button { padding-inline: 10px; font-size: clamp(16px, 4.8vw, 19px); }
 #question { font-size: clamp(29px, 8.4vw, 38px); line-height: 1.3; text-wrap: balance; }
 #choices { display: grid; gap: 13px; }
 #previous { display: block; width: fit-content; margin: 14px auto 0; padding: 8px 16px; color: var(--ink); }
 
-:is(#result, #found, #today, #album, #match) header { padding: 18px 22px 0; text-align: center; }
+:is(#result, #found, #today, #album, #match, #train) header { padding: 18px 22px 0; text-align: center; }
 .name { font-size: clamp(38px, 11.4vw, 50px); line-height: 1.15; }
 .say {
   position: relative; width: fit-content; margin: 14px auto 0; padding: 9px 20px; font-size: 21px;
@@ -112,10 +112,10 @@ body.night :is(#ask .words, #previous) { color: var(--paper); }
 #friends li[aria-label] { background: rgb(255 253 244 / .72); font-size: 34px; color: var(--hill-deep); }
 #friends img { width: 100%; aspect-ratio: 830 / 552; }
 
-#match .name { font-size: clamp(30px, 9vw, 40px); }
-#match .ground { padding-top: 0; }
-#match .sheet { display: grid; align-content: center; min-height: 130px; padding-block: 12px; }
-body.night #match :is(header, .credit) { color: var(--paper); }
+:is(#match, #train) .name { font-size: clamp(30px, 9vw, 40px); }
+:is(#match, #train) .ground { padding-top: 0; }
+:is(#match, #train) .sheet { display: grid; align-content: center; min-height: 130px; padding-block: 12px; }
+body.night :is(#match, #train) :is(header, .credit) { color: var(--paper); }
 #cards { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; width: min(100% - 28px, 48dvh); margin: 14px auto; }
 #cards button { position: relative; display: grid; place-items: center; aspect-ratio: 1; padding: 0; border-radius: 16px; }
 #cards img { width: 125%; }
@@ -126,6 +126,25 @@ body.night #match :is(header, .credit) { color: var(--paper); }
 }
 #cards .open::before { rotate: y 90deg; }
 #cards .found { box-shadow: 0 0 0 3px var(--horn); }
+
+/* 경전철 세우기. 34%는 열차 길이(quiz.js 의 TRAIN), --at 은 설 자리 한가운데, --room 은 앞뒤로 남는 틈 */
+#stage {
+  position: relative; height: 206px; margin: auto 0 42px; cursor: pointer;
+  user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; touch-action: manipulation;
+}
+#stage::before { /* 다리. 화면 양 끝까지 잇고 기둥은 아래로 갈수록 옅어진다 */
+  content: ''; position: absolute; inset: 184px calc(50% - 50vw) -64px; mask-image: linear-gradient(#000 45%, transparent); border-top: 4px solid var(--ink);
+  background: linear-gradient(#b9b2b4 14px, var(--ink) 14px 18px, transparent 18px),
+    repeating-linear-gradient(90deg, transparent 0 34px, #9d9599 34px 52px, transparent 52px 86px);
+}
+#stage > * { position: absolute; }
+#sign, #guest, #spot { left: calc(var(--at) * 100%); transform: translateX(-50%); }
+#sign { top: 0; padding: 5px 16px; border: 3px solid var(--hill-deep); border-radius: 99px; background: var(--paper); font-size: 21px; white-space: nowrap; }
+#guest { top: 82px; width: 156px; pointer-events: none; }
+#spot { top: 108px; height: 76px; width: calc(34% + var(--room) * 200%); border: 4px solid var(--horn); border-bottom-width: 10px; background: rgb(255 217 90 / .35); }
+#car { left: 0; bottom: 22px; width: 34%; }
+#train .ground { position: relative; }
+#train .sheet { min-height: 158px; }
 
 .credit { margin-top: 12px; font-size: 13px; text-align: center; }
 
@@ -145,8 +164,9 @@ body.night #match :is(header, .credit) { color: var(--paper); }
       <div class="actions">
         <a class="button main" href="#1">시작해용</a>
         <div class="pair">
-          <a class="button" href="#quiz">여기 어디용?</a>
-          <a class="button" href="#match">조아용 짝 맞추기</a>
+          <a class="button" href="#quiz">여기<br>어디용?</a>
+          <a class="button" href="#match">조아용<br>짝 맞추기</a>
+          <a class="button" href="#train">경전철<br>세우기</a>
         </div>
       </div>
       <p class="credit">조아용 그림: 용인특례시 (공공누리 제4유형)<br>배경 그림: AI(Gemini)로 제작<br>시험용 페이지예용. 용인시 공식 서비스가 아니에용</p>
@@ -249,6 +269,41 @@ body.night #match :is(header, .credit) { color: var(--paper); }
     </div>
   </section>
 
+  <section id="train" hidden>
+    <header>
+      <h2 id="train-name" class="name" tabindex="-1"></h2>
+      <p id="train-count"></p>
+    </header>
+    <div id="stage">
+      <p id="sign"></p>
+      <div id="spot"></div>
+      <img id="guest" alt="" draggable="false">
+      <svg id="car" viewBox="0 0 160 80" aria-hidden="true" stroke="#17382e" stroke-width="4" stroke-linejoin="round">
+        <path d="M10 6h114q24 4 32 44v18q0 8-8 8H10q-8 0-8-8V14q0-8 8-8z" fill="#fffdf4"/>
+        <path d="M2 52h154v12H2z" fill="#2f7d5b"/>
+        <path d="M14 18h26v22H14zM50 18h26v22H50zM86 18h26v22H86zM122 18q14 5 19 22h-19z" fill="#bfe6ee" stroke-width="3"/>
+        <circle cx="146" cy="58" r="5" fill="#ffd95a" stroke-width="3"/>
+      </svg>
+    </div>
+    <div class="ground">
+      <div class="sheet" aria-live="polite">
+        <p id="train-who"></p>
+        <a id="train-place" class="place" target="_blank"></a>
+        <p id="train-hint"></p>
+      </div>
+      <div class="actions">
+        <button id="brake" class="main">멈춰용!</button>
+        <button id="depart" class="main"></button>
+        <button id="share-train" class="main"></button>
+        <div class="pair">
+          <button id="again-train">한 번 더 하기</button>
+          <a class="button" href="#">처음으로</a>
+        </div>
+      </div>
+      <p class="credit">조아용 그림: 용인특례시 (공공누리 제4유형)<br>배경 그림: AI(Gemini)로 제작</p>
+    </div>
+  </section>
+
   <section id="album" hidden>
     <header>
       <h2 class="name" tabindex="-1">조아용 도감</h2>
@@ -264,7 +319,7 @@ body.night #match :is(header, .credit) { color: var(--paper); }
     </div>
   </section>
 </main>
-<script src="content.js?v=e814bb7d"></script>
-<script src="quiz.js?v=74576574"></script>
+<script src="content.js?v=960eae4b"></script>
+<script src="quiz.js?v=3ca6f3d8"></script>
 </body>
 </html>
