@@ -1,5 +1,6 @@
 // 내용을 고친 뒤 확인: node check.js
 const assert = require('node:assert');
+const { createHash } = require('node:crypto');
 const fs = require('node:fs');
 const vm = require('node:vm');
 
@@ -13,6 +14,11 @@ for (const axis of [0, 1, 2]) {
 for (const q of QUESTIONS) assert(q.text && q.choices.length === 2 && q.choices.every(Boolean), `빈 질문: ${q.text}`);
 for (const r of RESULTS) {
   for (const key of ['id', 'name', 'say', 'about', 'place']) assert(r[key], `${r.name || r.id}: ${key} 가 비었어용`);
+}
+// 파일을 고치면 꼬리표도 바뀌어야, 전에 온 사람의 브라우저가 옛 파일을 섞어 쓰지 않는다.
+for (const file of ['content.js', 'quiz.js']) {
+  const tag = createHash('sha256').update(read(file).replace(/\r\n/g, '\n')).digest('hex').slice(0, 8);
+  assert(read('index.html').includes(`src="${file}?v=${tag}"`), `index.html 에서 ${file} 뒤를 ?v=${tag} 로 바꿔 주세용`);
 }
 for (const [, file] of read('index.html').matchAll(/url\((.+?)\)/g)) assert(fs.existsSync(`${__dirname}/${file}`), `파일 없음: ${file}`);
 for (const { id, name } of ALBUM) {
