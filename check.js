@@ -5,8 +5,8 @@ const fs = require('node:fs');
 const vm = require('node:vm');
 
 const read = name => fs.readFileSync(`${__dirname}/${name}`, 'utf8');
-const { NEWS, QUESTIONS, RESULTS, PLACES, ALBUM, pick, quizOf, moreOf } = vm.runInNewContext(
-  `${read('content.js')}\n${read('quiz.js')}\n({ NEWS, QUESTIONS, RESULTS, PLACES, ALBUM, pick, quizOf, moreOf })`);
+const { NEWS, QUESTIONS, RESULTS, PLACES, ALBUM, pick, quizOf, moreOf, hintOf } = vm.runInNewContext(
+  `${read('content.js')}\n${read('quiz.js')}\n({ NEWS, QUESTIONS, RESULTS, PLACES, ALBUM, pick, quizOf, moreOf, hintOf })`);
 
 for (const axis of [0, 1, 2]) {
   assert.equal(QUESTIONS.filter(q => q.axis === axis).length, 3, `갈래 ${axis} 질문은 3개여야 해용`);
@@ -14,6 +14,7 @@ for (const axis of [0, 1, 2]) {
 for (const q of QUESTIONS) assert(q.text && q.choices.length === 2 && q.choices.every(Boolean), `빈 질문: ${q.text}`);
 for (const r of RESULTS) {
   for (const key of ['id', 'name', 'say', 'about', 'place']) assert(r[key], `${r.name || r.id}: ${key} 가 비었어용`);
+  assert(hintOf(r), `${r.name}: 짝 맞추기에 나올 장소 소개(hint)가 없어용`);
 }
 // 파일을 고치면 꼬리표도 바뀌어야, 전에 온 사람의 브라우저가 옛 파일을 섞어 쓰지 않는다.
 for (const file of ['content.js', 'quiz.js']) {

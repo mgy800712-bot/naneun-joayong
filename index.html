@@ -41,7 +41,7 @@ body.night { background-color: #6a5667; }
 body.dusk #scene .dusk, body.night #scene .night { opacity: 1; }
 main { max-width: 480px; margin: auto; }
 section { min-height: 100dvh; display: flex; flex-direction: column; position: relative; }
-h1, h2, button, .button, .say, .place, #friends { font-family: Jua, 'Malgun Gothic', sans-serif; font-weight: 400; }
+h1, h2, button, .button, .say, .place, #friends, #cards { font-family: Jua, 'Malgun Gothic', sans-serif; font-weight: 400; }
 [tabindex]:focus { outline: none; }
 button, .button {
   display: block; width: 100%; padding: 17px 20px; border: 0; border-radius: 20px; cursor: pointer;
@@ -72,13 +72,15 @@ body.night #sun { background: #fff6cf; box-shadow: 0 0 0 12px rgb(255 246 207 / 
 #ask .words { margin: auto 0; padding: 12px 24px 28px; text-align: center; transition: color .7s; }
 body.night :is(#ask .words, #previous) { color: var(--paper); }
 .quiz #question { font-size: clamp(25px, 7vw, 31px); }
+.pair { display: flex; gap: 13px; }
+.pair > * { flex: 1; }
 .quiz #choices { grid-template-columns: 1fr 1fr; }
-.quiz #choices button { padding-inline: 10px; font-size: clamp(16px, 4.8vw, 19px); }
+:is(.quiz #choices button, .pair > *) { padding-inline: 10px; font-size: clamp(16px, 4.8vw, 19px); }
 #question { font-size: clamp(29px, 8.4vw, 38px); line-height: 1.3; text-wrap: balance; }
 #choices { display: grid; gap: 13px; }
 #previous { display: block; width: fit-content; margin: 14px auto 0; padding: 8px 16px; color: var(--ink); }
 
-:is(#result, #found, #today, #album) header { padding: 18px 22px 0; text-align: center; }
+:is(#result, #found, #today, #album, #match) header { padding: 18px 22px 0; text-align: center; }
 .name { font-size: clamp(38px, 11.4vw, 50px); line-height: 1.15; }
 .say {
   position: relative; width: fit-content; margin: 14px auto 0; padding: 9px 20px; font-size: 21px;
@@ -110,9 +112,24 @@ body.night :is(#ask .words, #previous) { color: var(--paper); }
 #friends li[aria-label] { background: rgb(255 253 244 / .72); font-size: 34px; color: var(--hill-deep); }
 #friends img { width: 100%; aspect-ratio: 830 / 552; }
 
+#match .name { font-size: clamp(30px, 9vw, 40px); }
+#match .ground { padding-top: 0; }
+#match .sheet { display: grid; align-content: center; min-height: 130px; padding-block: 12px; }
+body.night #match :is(header, .credit) { color: var(--paper); }
+#cards { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; width: min(100% - 28px, 48dvh); margin: 14px auto; }
+#cards button { position: relative; display: grid; place-items: center; aspect-ratio: 1; padding: 0; border-radius: 16px; }
+#cards img { width: 125%; }
+/* 조아용 그림은 그대로 두고, 위에 덮은 뚜껑만 돌아가며 열린다 */
+#cards button::before {
+  content: '용'; position: absolute; inset: 0; z-index: 1; display: grid; place-content: center; border-radius: inherit;
+  background: var(--hill-deep); color: var(--horn); font-size: 32px; transition: rotate .2s;
+}
+#cards .open::before { rotate: y 90deg; }
+#cards .found { box-shadow: 0 0 0 3px var(--horn); }
+
 .credit { margin-top: 12px; font-size: 13px; text-align: center; }
 
-@media (prefers-reduced-motion: reduce) { :root, body, #scene div, #ask .words { transition: none; } }
+@media (prefers-reduced-motion: reduce) { :root, body, #scene div, #ask .words, #cards button::before { transition: none; } }
 </style>
 </head>
 <body>
@@ -127,7 +144,10 @@ body.night :is(#ask .words, #previous) { color: var(--paper); }
     <div class="ground">
       <div class="actions">
         <a class="button main" href="#1">시작해용</a>
-        <a class="button" href="#quiz">여기 어디용? 오늘의 문제</a>
+        <div class="pair">
+          <a class="button" href="#quiz">여기 어디용?</a>
+          <a class="button" href="#match">조아용 짝 맞추기</a>
+        </div>
       </div>
       <p class="credit">조아용 그림: 용인특례시 (공공누리 제4유형)<br>배경 그림: AI(Gemini)로 제작<br>시험용 페이지예용. 용인시 공식 서비스가 아니에용</p>
     </div>
@@ -206,6 +226,29 @@ body.night :is(#ask .words, #previous) { color: var(--paper); }
     </div>
   </section>
 
+  <section id="match" hidden>
+    <header>
+      <h2 id="match-name" class="name" tabindex="-1"></h2>
+      <p id="match-count"></p>
+    </header>
+    <div id="cards"></div>
+    <div class="ground">
+      <div class="sheet" aria-live="polite">
+        <p id="match-who"></p>
+        <a id="match-place" class="place" target="_blank"></a>
+        <p id="match-hint"></p>
+      </div>
+      <div class="actions">
+        <button id="share-match" class="main"></button>
+        <div class="pair">
+          <button id="again">한 번 더 하기</button>
+          <a class="button" href="#">처음으로</a>
+        </div>
+      </div>
+      <p class="credit">조아용 그림: 용인특례시 (공공누리 제4유형)<br>배경 그림: AI(Gemini)로 제작</p>
+    </div>
+  </section>
+
   <section id="album" hidden>
     <header>
       <h2 class="name" tabindex="-1">조아용 도감</h2>
@@ -221,7 +264,7 @@ body.night :is(#ask .words, #previous) { color: var(--paper); }
     </div>
   </section>
 </main>
-<script src="content.js?v=3f66332e"></script>
-<script src="quiz.js?v=019f1c30"></script>
+<script src="content.js?v=e814bb7d"></script>
+<script src="quiz.js?v=74576574"></script>
 </body>
 </html>

@@ -39,6 +39,10 @@ function moreOf(day, seed) {
   return shuffle(PLACES.filter(place => !used.includes(place)), seed).map(place => questionOf(place, seed));
 }
 
+// 성향 조아용의 장소를 한 줄로 알려 주는 글. 장소 맞히기에 있는 곳이면 그 힌트를 같이 쓴다.
+const hintOf = ({ place, hint }) => hint ?? PLACES.find(({ name }) => name === place)?.hint;
+const randomSeed = () => 1 + Math.floor(Math.random() * 2147483645);
+
 if (typeof document !== 'undefined') {
   const $ = id => document.getElementById(id);
 
@@ -137,7 +141,7 @@ if (typeof document !== 'undefined') {
   const showMore = () => {
     const { day, marks } = load();
     if (marks.length < DAILY) return location.replace('#quiz');
-    if (!more.length) more = moreOf(day, 1 + Math.floor(Math.random() * 2147483645));
+    if (!more.length) more = moreOf(day, randomSeed());
     const question = more.pop();
     setSky(solved % (SKY.length - 1));
     $('previous').textContent = '그만 풀기';
@@ -208,6 +212,80 @@ if (typeof document !== 'undefined') {
     show('album');
   };
 
+  // 짝 맞추기: 짝을 찾을 때마다 하루가 흘러, 여덟 쌍을 다 찾으면 밤이 된다.
+  const showMatch = () => {
+    let open = [];
+    let tries = 0;
+    let found = 0;
+    let start;
+    let closing;
+
+    const count = () => { $('match-count').textContent = `${RESULTS.length}쌍 중 ${found}쌍, ${tries}번 뒤집었어용`; };
+    const tell = friend => {
+      $('match-who').textContent = `${friend.name} 추천!`;
+      $('match-place').textContent = friend.place;
+      $('match-place').href = friend.link;
+      $('match-hint').textContent = hintOf(friend);
+      $('match-place').hidden = $('match-hint').hidden = false;
+    };
+    const close = () => {
+      clearTimeout(closing);
+      open.forEach(card => {
+        card.classList.remove('open');
+        card.ariaLabel = card.dataset.label;
+      });
+      open = [];
+    };
+    const finish = () => {
+      const seconds = Math.round((Date.now() - start) / 1000);
+      const time = seconds < 60 ? `${seconds}초` : `${Math.floor(seconds / 60)}분 ${seconds % 60}초`;
+      $('match-name').textContent = '다 찾았어용!';
+      $('match-count').textContent = `${tries}번 뒤집어서 ${time} 걸렸어용`;
+      $('share-match').onclick = () => share($('share-match'), `조아용 짝 맞추기\n${tries}번, ${time}에 다 찾았어용!\n`);
+      $('share-match').hidden = $('again').hidden = false;
+    };
+
+    $('cards').replaceChildren(...shuffle([...RESULTS, ...RESULTS], randomSeed()).map((friend, i) => {
+      const card = document.createElement('button');
+      const image = new Image();
+      image.src = `img/${friend.id}.png`;
+      image.alt = '';
+      card.append(image);
+      card.dataset.id = friend.id;
+      card.dataset.label = card.ariaLabel = `카드 ${i + 1}`;
+      card.onclick = () => {
+        if (card.classList.contains('found')) return tell(friend);
+        if (open.length === 2) close(); // 틀린 두 장이 덮이기 전에 눌러도 기다리지 않게
+        if (open.includes(card)) return;
+        start ??= Date.now();
+        card.classList.add('open');
+        card.ariaLabel = `${card.dataset.label}, ${friend.name}`;
+        open.push(card);
+        if (open.length < 2) return;
+        tries++;
+        if (open[0].dataset.id === open[1].dataset.id) {
+          open.forEach(({ classList }) => classList.add('found'));
+          open = [];
+          setSky(++found);
+          tell(friend);
+        } else {
+          closing = setTimeout(close, 900);
+        }
+        count();
+        if (found === RESULTS.length) finish();
+      };
+      return card;
+    }));
+    setSky(0);
+    count();
+    $('match-name').textContent = '조아용 짝 맞추기';
+    $('match-who').textContent = '같은 조아용을 두 장씩 찾아 봐용. 찾을 때마다 용인에서 가 볼 곳을 알려 줄게용.';
+    $('match-place').hidden = $('match-hint').hidden = true;
+    $('share-match').textContent = '기록 자랑하기';
+    $('share-match').hidden = $('again').hidden = true;
+    show('match');
+  };
+
   const showResult = result => {
     const mine = answers.length === QUESTIONS.length && pick(answers) === result;
     setSky(1);
@@ -233,6 +311,7 @@ if (typeof document !== 'undefined') {
     if (hash === 'quiz') return showQuiz();
     if (hash === 'more') return showMore();
     if (hash === 'album') return showAlbum();
+    if (hash === 'match') return showMatch();
     if (QUESTIONS[hash - 1] && answers.length >= hash - 1) return showQuestion(hash - 1);
     setSky(1);
     show('start');
@@ -254,6 +333,7 @@ if (typeof document !== 'undefined') {
     return item;
   }));
   $('next').onclick = route;
+  $('again').onclick = showMatch;
   addEventListener('hashchange', route);
   route();
 }

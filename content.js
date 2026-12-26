@@ -32,7 +32,8 @@ const RESULTS = [
     place: '에버랜드', link: 'https://itour.yongin.go.kr/map?poiId=TV_0052' },
   { id: 'haebaragi', name: '해바라기 조아용', say: '찰칵! 여기 예뻐용',
     about: '골목 하나도 그냥 못 지나가용. 남들이 놓친 예쁜 구석을 찾아내는 발견 대장이에용.',
-    place: '보정동 카페거리', link: 'https://itour.yongin.go.kr/map?poiId=CF_0097' },
+    place: '보정동 카페거리', link: 'https://itour.yongin.go.kr/map?poiId=CF_0097',
+    hint: '골목마다 카페가 모여 있어용. 걷다가 쉬어 가기 좋아용.' },
   { id: 'gongwon', name: '공원조아용', say: '여기 앉아 봐용',
     about: '돗자리 하나면 충분해용. 옆에 있으면 모두 마음이 편해지는 쉼터 같은 친구예용.',
     place: '동백호수공원', link: 'https://itour.yongin.go.kr/map?poiId=TV_0101' },
@@ -44,7 +45,8 @@ const RESULTS = [
     place: '한국민속촌', link: 'https://itour.yongin.go.kr/map?poiId=TV_0051' },
   { id: 'dokseo', name: '독서조아용', say: '쉿, 지금 중요한 장면이에용',
     about: '조용한 자리 하나면 어디든 갈 수 있어용. 생각이 깊고 상상이 풍부한 친구예용.',
-    place: '우리 동네 시립도서관', link: 'https://lib.yongin.go.kr/intro/index.do' },
+    place: '우리 동네 시립도서관', link: 'https://lib.yongin.go.kr/intro/index.do',
+    hint: '책도 읽고 조용히 쉬어 가용. 집에서 가까운 곳을 찾아봐용.' },
 ];
 
 // 「여기 어디용?」 문제. 날마다 5개씩 돌아가며 나오고, 틀린 보기 3개는 같은 kind 에서 고른다.
