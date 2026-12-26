@@ -5,8 +5,8 @@ const fs = require('node:fs');
 const vm = require('node:vm');
 
 const read = name => fs.readFileSync(`${__dirname}/${name}`, 'utf8');
-const { NEWS, QUESTIONS, RESULTS, PLACES, STATIONS, ALBUM, TRAIN, pick, quizOf, moreOf, spotOf, levelOf } = vm.runInNewContext(
-  `${read('content.js')}\n${read('quiz.js')}\n({ NEWS, QUESTIONS, RESULTS, PLACES, STATIONS, ALBUM, TRAIN, pick, quizOf, moreOf, spotOf, levelOf })`);
+const { NEWS, QUESTIONS, RESULTS, PLACES, BALLS, ALBUM, SIZES, DEPTH, SMALL, pick, quizOf, moreOf, spotOf, newGame, drop, tick } = vm.runInNewContext(
+  `${read('content.js')}\n${read('quiz.js')}\n({ NEWS, QUESTIONS, RESULTS, PLACES, BALLS, ALBUM, SIZES, DEPTH, SMALL, pick, quizOf, moreOf, spotOf, newGame, drop, tick })`);
 
 for (const axis of [0, 1, 2]) {
   assert.equal(QUESTIONS.filter(q => q.axis === axis).length, 3, `갈래 ${axis} 질문은 3개여야 해용`);
@@ -16,14 +16,44 @@ for (const r of RESULTS) {
   for (const key of ['id', 'name', 'say', 'about', 'place']) assert(r[key], `${r.name || r.id}: ${key} 가 비었어용`);
   assert(spotOf(r).hint, `${r.name}: 짝 맞추기에 나올 장소 소개(hint)가 없어용`);
 }
-assert.equal(STATIONS.length, 15, '용인 경전철 역은 15개여야 해용');
-STATIONS.forEach((station, i) => {
-  const { link, hint } = spotOf(station);
-  assert(link?.startsWith('https://') && hint, `${station.name}역: 장소 소개나 주소가 없어용`);
-  const { speed, room, at } = levelOf(i);
-  assert(at - TRAIN / 2 - room > 0 && at + TRAIN / 2 + room < 1, `${station.name}역: 설 자리가 화면 밖이에용`);
-  assert(!i || (speed > levelOf(i - 1).speed && room < levelOf(i - 1).room), `${station.name}역: 앞 역보다 어려워야 해용`);
+assert.equal(BALLS.length, SIZES.length, '합치기 차례와 크기의 수가 달라용');
+BALLS.forEach(({ id, name, place, link, hint }, i) => {
+  assert(name && place && link?.startsWith('https://') && hint, `${id}: 합치기에 나올 이름이나 장소 소개가 없어용`);
+  assert(!i || SIZES[i] > SIZES[i - 1], `${id}: 앞 것보다 작아용`);
 });
+{
+  const run = (game, seconds) => { const events = []; for (let t = 0; t < seconds * 60; t++) events.push(...tick(game)); return events; };
+  const pair = newGame();
+  drop(pair, 0, 0.5);
+  run(pair, 1);
+  drop(pair, 0, 0.5);
+  run(pair, 1);
+  assert.deepEqual([pair.balls.length, pair.balls[0].level, pair.top, pair.score], [1, 1, 1, 1], '같은 것 둘은 다음 것 하나가 되어야 해용');
+  const last = newGame();
+  drop(last, SIZES.length - 1, 0.31);
+  drop(last, SIZES.length - 1, 0.69);
+  run(last, 2);
+  assert(last.balls.length === 0 && last.score > 0, '가장 큰 것 둘은 함께 사라져야 해용');
+
+  // 아무 데나 놓는 사람을 흉내 내, 너무 쉽거나 어려워지지 않았는지 본다
+  let seed = 7;
+  const random = () => (seed = seed * 48271 % 2147483647) / 2147483647;
+  const drops = [];
+  for (let n = 0; n < 9; n++) {
+    const game = newGame();
+    let count = 0;
+    while (!game.over && count < 400) {
+      const level = Math.floor(random() * SMALL);
+      drop(game, level, SIZES[level] + random() * (1 - 2 * SIZES[level]));
+      count++;
+      run(game, 0.8);
+      for (const { x, y, r } of game.balls) assert(x >= r - 1e-9 && x <= 1 - r + 1e-9 && y <= DEPTH - r + 1e-9, '조아용이 통 밖으로 나갔어용');
+    }
+    drops.push(count);
+  }
+  drops.sort((a, b) => a - b);
+  assert(drops[4] >= 55 && drops[4] <= 105, `아무렇게나 놓을 때 끝나는 때가 55~105번을 벗어났어용: ${drops}`);
+}
 // 파일을 고치면 꼬리표도 바뀌어야, 전에 온 사람의 브라우저가 옛 파일을 섞어 쓰지 않는다.
 for (const file of ['content.js', 'quiz.js']) {
   const tag = createHash('sha256').update(read(file).replace(/\r\n/g, '\n')).digest('hex').slice(0, 8);

@@ -39,17 +39,97 @@ function moreOf(day, seed) {
   return shuffle(PLACES.filter(place => !used.includes(place)), seed).map(place => questionOf(place, seed));
 }
 
-// 조아용이나 역에 딸린 장소의 소개 글(hint)과 주소(link). 따로 적지 않았으면 장소 맞히기에 있는 것을 쓴다.
+// 조아용에 딸린 장소의 소개 글(hint)과 주소(link). 따로 적지 않았으면 장소 맞히기에 있는 것을 쓴다.
 const spotOf = item => ({ ...PLACES.find(({ name }) => name === item.place), ...item });
 const randomSeed = () => 1 + Math.floor(Math.random() * 2147483645);
 
-// 경전철 세우기. 길이는 모두 화면 너비를 1로 본 값이고, 뒤로 갈수록 빨라지고 설 자리가 좁아진다.
-// 누르는 때가 0.09초쯤 어긋나는 사람은 7역, 0.04초쯤이면 13역까지 가는 값이다.
-const TRAIN = 0.34;
-const BRAKE = 0.3; // 누르고 나서 멎을 때까지 걸리는 초
-function levelOf(i) {
-  const hard = i / (STATIONS.length - 1);
-  return { speed: 0.45 + 0.55 * hard, room: 0.07 - 0.045 * hard, at: 0.52 + 0.14 * Math.sin(i * 2) };
+// 조아용 합치기. 길이는 모두 통의 너비를 1로 본 값이고, 높이 0이 넘으면 안 되는 줄이다.
+// 차례마다의 반지름. 자동으로 해 보니 아무 데나 놓으면 78번쯤, 앞을 내다보고 놓으면 154번쯤에서 끝나고, 가장 큰 것은 서른 판에 한 번 나왔다.
+const SIZES = [0.056, 0.071, 0.087, 0.104, 0.121, 0.139, 0.158, 0.179, 0.202, 0.228, 0.258];
+const DEPTH = 1.2;
+const HANG = 0.12; // 열차가 줄 위로 이만큼 높은 데서 내려 준다
+const SMALL = 5; // 열차가 내려 주는 것은 작은 것 다섯 가지
+const TICK = 1 / 60;
+
+const BALLS = CHAIN.map(item => spotOf({ ...ALBUM.find(({ id }) => id === item.id), ...item }));
+const newGame = () => ({ balls: [], score: 0, top: 0, combo: 0, rest: 0, over: false });
+const drop = (game, level, x) => {
+  const ball = { level, x, y: SIZES[level] - HANG, r: SIZES[level], vx: 0, vy: 0, age: 0, high: 0 };
+  game.balls.push(ball);
+  return ball;
+};
+
+// 한 틱(1/60초)을 흘리고, 그사이 합쳐진 것을 돌려준다.
+function tick(game) {
+  const merged = [];
+  const h = TICK / 6;
+  const { balls } = game;
+  game.rest += TICK;
+  for (const ball of balls) {
+    ball.age += TICK;
+    ball.r = Math.min(SIZES[ball.level], ball.r + 0.9 * TICK); // 합쳐진 것은 조금씩 커져야 옆 것이 튕겨 나가지 않는다
+  }
+  for (let part = 0; part < 6; part++) {
+    for (const ball of balls) {
+      ball.vy += 3.2 * h;
+      ball.px = ball.x;
+      ball.py = ball.y;
+      ball.x += ball.vx * h;
+      ball.y += ball.vy * h;
+    }
+    const pairs = [];
+    for (let i = 0; i < balls.length; i++) {
+      for (let j = i + 1; j < balls.length; j++) {
+        const a = balls[i];
+        const b = balls[j];
+        const dx = b.x - a.x;
+        const dy = b.y - a.y;
+        const far = Math.hypot(dx, dy) || 1e-6;
+        const near = a.r + b.r - far;
+        if (near <= 0 || a.gone || b.gone) continue;
+        if (a.level === b.level) {
+          a.gone = b.gone = true;
+          pairs.push([a, b]);
+          continue;
+        }
+        const share = b.r ** 2 / (a.r ** 2 + b.r ** 2); // 작은 쪽이 더 많이 밀린다
+        a.x -= dx / far * near * share;
+        a.y -= dy / far * near * share;
+        b.x += dx / far * near * (1 - share);
+        b.y += dy / far * near * (1 - share);
+      }
+    }
+    for (const ball of balls) {
+      ball.x = Math.min(1 - ball.r, Math.max(ball.r, ball.x));
+      ball.y = Math.min(DEPTH - ball.r, ball.y);
+      const vx = (ball.x - ball.px) / h;
+      const vy = (ball.y - ball.py) / h;
+      const slow = Math.min(1 - 0.8 * h, 2.5 / Math.hypot(vx, vy)); // 끼였다가 총알처럼 튀지 않게
+      ball.vx = vx * slow;
+      ball.vy = vy * slow;
+    }
+    for (const [a, b] of pairs) {
+      balls.splice(balls.indexOf(a), 1);
+      balls.splice(balls.indexOf(b), 1);
+      const level = a.level + 1;
+      game.combo = game.rest < 1 ? game.combo + 1 : 1; // 1초 안에 이어지면 점수가 두 배, 세 배
+      game.rest = 0;
+      const points = level * (level + 1) / 2 * game.combo;
+      game.score += points;
+      const event = { a, b, level, points, combo: game.combo, x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 };
+      if (level < SIZES.length) { // 가장 큰 것 둘은 함께 사라진다
+        event.ball = { ...a, level, gone: false, x: event.x, y: event.y, vx: (a.vx + b.vx) / 2, vy: (a.vy + b.vy) / 2, age: 0, high: 0 };
+        balls.push(event.ball);
+        game.top = Math.max(game.top, level);
+      }
+      merged.push(event);
+    }
+  }
+  for (const ball of balls) {
+    ball.high = ball.age > 1 && ball.y < ball.r ? ball.high + TICK : 0;
+    if (ball.high > 1.5) game.over = true;
+  }
+  return merged;
 }
 
 if (typeof document !== 'undefined') {
@@ -112,7 +192,8 @@ if (typeof document !== 'undefined') {
       day,
       marks: saved.day === day ? saved.marks : [],
       album: (saved.album || []).filter(id => ALBUM.some(friend => friend.id === id)),
-      best: saved.best || 0, // 경전철 세우기에서 가장 멀리 간 역 수
+      record: saved.record || 0, // 조아용 합치기에서 가장 높은 점수
+      quiet: !!saved.quiet,
     };
   };
   const save = state => {
@@ -300,94 +381,191 @@ if (typeof document !== 'undefined') {
     show('match');
   };
 
-  // 경전철 세우기: 역에 세우면 다음 역으로, 세 번 놓치면 끝난다.
-  let running; // 지금 달리는 열차. 새로 달리면 앞의 것은 저절로 멎는다.
-  const showTrain = () => {
-    const stage = $('stage');
-    let passed = 0;
-    let chances = 3;
-    let exact = 0;
-    let brake = () => {};
+  // 조아용 합치기
+  const ballOf = level => {
+    const { id, color, fit: [x, y, r] } = BALLS[level];
+    const ball = document.createElement('div');
+    ball.className = 'ball';
+    ball.style.cssText = `--size: ${SIZES[level] * 200}cqw; background: ${color}`;
+    const image = new Image();
+    image.src = `img/${id}.png`;
+    image.alt = '';
+    image.draggable = false;
+    const scale = 47 / r; // 감싸는 원이 동그라미 안에 조금 여유 있게 들어가는 크기(%)
+    image.style.cssText = `width: ${830 * scale}%; left: ${50 - x * scale}%; top: ${50 - y * scale}%`;
+    ball.append(image);
+    return ball;
+  };
+  const move = (element, x, y) => { element.style.translate = `calc(${x * 100}cqw - 50%) calc(${(y + HANG * 2) * 100}cqw - 50%)`; };
 
-    const only = (...ids) => ['brake', 'depart', 'share-train', 'again-train'].forEach(id => { $(id).hidden = !ids.includes(id); });
-    const count = () => { $('train-count').textContent = `${passed} / ${STATIONS.length}역 ${'❤️'.repeat(chances)}${'🤍'.repeat(3 - chances)}`; };
-    // 역을 차려 놓고 열차는 왼쪽 바깥에서 기다린다
-    const prepare = () => {
-      const { room, at } = levelOf(passed);
-      const guest = RESULTS[passed % RESULTS.length];
-      stage.style.setProperty('--at', at);
-      stage.style.setProperty('--room', room);
-      $('car').style.translate = '-110%';
-      $('sign').textContent = `${STATIONS[passed].name}역`;
-      $('guest').src = `img/${guest.id}.png`;
-      $('guest').alt = `${guest.name}이 기다려용`;
-      setSky(Math.floor(passed * (SKY.length - 1) / (STATIONS.length - 1)));
+  let audio;
+  const beep = (pitch, volume, seconds) => {
+    if (load().quiet) return;
+    audio ??= new AudioContext();
+    audio.resume();
+    const tone = audio.createOscillator();
+    const gain = audio.createGain();
+    tone.type = 'triangle';
+    tone.frequency.setValueAtTime(pitch, audio.currentTime);
+    tone.frequency.exponentialRampToValueAtTime(pitch * 1.5, audio.currentTime + seconds);
+    gain.gain.setValueAtTime(volume, audio.currentTime);
+    gain.gain.exponentialRampToValueAtTime(0.001, audio.currentTime + seconds);
+    tone.connect(gain).connect(audio.destination);
+    tone.start();
+    tone.stop(audio.currentTime + seconds);
+  };
+
+  let playing; // 지금 하는 판. 새 판을 열면 앞의 것은 저절로 멎는다.
+  const showMerge = () => {
+    const box = $('box');
+    const game = playing = newGame();
+    const { record } = load();
+    const elements = new Map();
+    const random = () => Math.floor(Math.random() * SMALL);
+    let next = random();
+    let held; // 열차에 매달린 것
+    let aim = 0.5;
+    let last;
+    let owed = 0;
+
+    const steer = x => {
+      if (held) aim = Math.min(1 - SIZES[held.level], Math.max(SIZES[held.level], x));
+      box.style.setProperty('--aim', `${aim * 100}%`);
+      if (held) move(held.element, aim, SIZES[held.level] - HANG);
+    };
+    const hang = () => {
+      if (playing !== game || game.over) return;
+      held = { level: next, element: ballOf(next) };
+      box.append(held.element);
+      next = random();
+      $('next-ball').replaceChildren(ballOf(next));
+      steer(aim);
+    };
+    const release = () => {
+      if (!held || game.over) return;
+      elements.set(drop(game, held.level, aim), held.element);
+      held = undefined;
+      beep(180, 0.08, 0.08);
+      setTimeout(hang, 450);
+    };
+    const score = () => {
+      $('merge-score').textContent = game.score.toLocaleString();
+      $('merge-best').textContent = `최고 ${Math.max(record, game.score).toLocaleString()}`;
+    };
+    const chain = () => $('chain').replaceChildren(...BALLS.map(({ color }, level) => {
+      if (level <= game.top || level === BALLS.length - 1) return ballOf(level);
+      const ball = document.createElement('div');
+      ball.className = 'ball';
+      ball.style.background = color;
+      ball.textContent = '?';
+      return ball;
+    }));
+    // 잠깐 떴다 사라지는 것
+    const flash = (className, x, y, text = '') => {
+      const element = document.createElement('div');
+      element.className = className;
+      element.textContent = text;
+      element.style.left = `${x * 100}%`;
+      element.style.top = `${(y + HANG * 2) * 100}cqw`;
+      box.append(element);
+      setTimeout(() => element.remove(), 700);
+      return element;
+    };
+    const cheer = ({ a, b, ball, level, points, combo, x, y }, fresh) => {
+      for (const old of [a, b]) {
+        elements.get(old).remove();
+        elements.delete(old);
+      }
+      if (ball) {
+        const element = ballOf(level);
+        elements.set(ball, element);
+        box.append(element);
+      }
+      const ring = flash('ring', x, y);
+      ring.style.setProperty('--size', `${SIZES[a.level] * 260}cqw`);
+      flash('points', x, y, combo > 1 ? `${combo}연속! +${points}` : `+${points}`);
+      beep(262 * 2 ** ([0, 2, 4, 7, 9][level % 5] / 12 + Math.floor(level / 5) + (combo - 1) / 12), 0.16, 0.22);
+      navigator.vibrate?.(Math.min(10 + level * 4, 50));
+      if (!fresh) return;
+      chain();
+      setSky(Math.max(0, level - 2));
+      $('merge-who').textContent = level === BALLS.length - 1 ? `드디어 ${BALLS[level].place} 도착! 정말 대단해용!` : `${BALLS[level].name} 추천! ${BALLS[level].place}`;
     };
     const finish = () => {
       const state = load();
-      const record = passed > state.best;
-      if (record) save({ ...state, best: passed });
-      $('train-name').textContent = passed === STATIONS.length ? '종점 도착!' : '여기까지 왔어용!';
-      $('train-count').textContent = `${passed}역, 딱 맞춤 ${exact}번. ${record ? '새 기록!' : `최고 ${state.best}역`}`;
-      $('share-train').onclick = () => share($('share-train'),
-        `경전철 세우기\n${STATIONS.length}역 중 ${passed}역에 세웠어용! 딱 맞춤 ${exact}번\n`);
-      only('share-train', 'again-train');
+      const left = BALLS.length - 1 - game.top;
+      const best = game.score > state.record;
+      if (best) save({ ...state, record: game.score });
+      held?.element.remove();
+      held = undefined;
+      $('merge-name').textContent = left ? '줄을 넘었어용!' : `${BALLS.at(-1).place}까지 갔어용!`;
+      $('merge-total').textContent = `${game.score.toLocaleString()}점`;
+      $('merge-left').textContent = [best && '새 기록이에용!', left && `${BALLS.at(-1).place}까지 ${left}단계 남았어용`].filter(Boolean).join(' ');
+      showSpot('merge', `${BALLS[game.top].name} 추천!`, BALLS[game.top]);
+      $('share-merge').textContent = '점수 자랑하기';
+      $('share-merge').onclick = () => share($('share-merge'),
+        `조아용 합치기 ${game.score.toLocaleString()}점!\n${BALLS[game.top].name}까지 만났어용\n`);
+      // 놓던 손가락이 단추를 잘못 누르지 않게 조금 뒤에 연다
+      setTimeout(() => {
+        if (playing !== game || $('merge').hidden) return;
+        $('merge-end').hidden = false;
+        $('again-merge').focus({ preventScroll: true });
+      }, 700);
     };
-    const arrive = (off, room) => {
-      const good = Math.abs(off) <= room;
-      if (good) {
-        const perfect = Math.abs(off) <= room / 3;
-        const station = STATIONS[passed++];
-        if (perfect) exact++;
-        showSpot('train', `${station.name}역, ${perfect ? '딱 맞아용!' : '잘 세웠어용!'}`, station);
-      } else {
-        chances--;
-        showSpot('train', `${off < 0 ? '조금 일찍 섰어용.' : '역을 지나쳤어용.'} ${chances ? '다시 해 봐용!' : '다음엔 더 멀리 가용!'}`);
+    const frame = time => {
+      if (playing !== game || $('merge').hidden) return;
+      owed = Math.min(owed + (time - (last ?? time)) / 1000, 4 * TICK); // 다른 창을 보고 와도 한꺼번에 흐르지 않게
+      last = time;
+      for (; owed >= TICK && !game.over; owed -= TICK) {
+        const before = game.top;
+        const events = tick(game);
+        events.forEach(event => cheer(event, event.level > before && event.level === game.top));
+        if (events.length) score();
       }
-      count();
-      const over = !chances || passed === STATIONS.length;
-      $('depart').textContent = good ? '다음 역으로' : '다시 들어가기';
-      // 두 번 누른 사람이 장소를 못 보고 넘어가지 않게 잠깐 뒤에 단추를 바꾼다
-      const mine = running;
-      setTimeout(() => { if (mine === running) over ? finish() : only('depart'); }, 600);
-    };
-    const run = () => {
-      const { speed, room, at } = levelOf(passed);
-      let x = -TRAIN / 2; // 열차 한가운데
-      let now = speed;
-      let braking = false;
-      let last;
-      prepare();
-      only('brake');
-      brake = () => { braking = true; };
-      const step = time => {
-        if (step !== running || $('train').hidden) return;
-        const dt = Math.min((time - (last ?? time)) / 1000, 0.05); // 다른 창을 보고 와도 열차가 건너뛰지 않게
-        last = time;
-        const next = braking ? Math.max(0, now - speed / BRAKE * dt) : now;
-        x += (now + next) / 2 * dt;
-        now = next;
-        $('car').style.translate = `${(x / TRAIN - 0.5) * 100}%`;
-        if (now > 0 && x < 1 + TRAIN / 2) return requestAnimationFrame(step);
-        brake = () => {};
-        arrive(x - at, room);
-      };
-      running = step;
-      requestAnimationFrame(step);
+      for (const [ball, element] of elements) {
+        move(element, ball.x, ball.y);
+        element.style.scale = ball.r / SIZES[ball.level];
+      }
+      box.classList.toggle('danger', game.balls.some(({ high }) => high > 0.2));
+      if (game.over) return finish();
+      requestAnimationFrame(frame);
     };
 
-    running = undefined;
-    stage.onpointerdown = $('brake').onpointerdown = () => brake();
-    $('brake').onclick = () => brake(); // 자판으로 누를 때
-    $('depart').onclick = run;
-    $('depart').textContent = '출발해용';
-    $('share-train').textContent = '기록 자랑하기';
-    $('train-name').textContent = '경전철 세우기';
-    prepare();
-    count();
-    showSpot('train', '누르면 열차가 서서히 멈춰용. 노란 자리에 쏙 세워 봐용. 세 번 놓치면 끝나용.');
-    only('depart');
-    show('train');
+    const at = event => {
+      const { left, width } = box.getBoundingClientRect();
+      steer((event.clientX - left) / width);
+    };
+    box.onpointerdown = event => {
+      box.setPointerCapture(event.pointerId);
+      at(event);
+    };
+    box.onpointermove = at;
+    box.onpointerup = event => {
+      at(event);
+      release();
+    };
+    box.onkeydown = event => {
+      const way = { ArrowLeft: -0.04, ArrowRight: 0.04 }[event.key];
+      if (way) steer(aim + way);
+      else if (event.key === ' ' || event.key === 'ArrowDown') release();
+      else return;
+      event.preventDefault();
+    };
+    box.querySelectorAll('.ball, .ring, .points').forEach(element => element.remove());
+    BALLS.forEach(({ id }) => { new Image().src = `img/${id}.png`; }); // 큰 조아용이 처음 나올 때 비어 보이지 않게
+    $('merge-end').hidden = true;
+    showSpot('merge', '같은 조아용 둘이 닿으면 커져용. 빨간 줄을 넘으면 끝나용!');
+    setSky(0);
+    score();
+    chain();
+    hang();
+    show('merge');
+    requestAnimationFrame(frame);
+  };
+  const showSound = () => {
+    const { quiet } = load();
+    $('sound').textContent = quiet ? '🔇' : '🔊';
+    $('sound').ariaLabel = quiet ? '소리 켜기' : '소리 끄기';
   };
 
   const showResult = result => {
@@ -416,7 +594,7 @@ if (typeof document !== 'undefined') {
     if (hash === 'more') return showMore();
     if (hash === 'album') return showAlbum();
     if (hash === 'match') return showMatch();
-    if (hash === 'train') return showTrain();
+    if (hash === 'merge') return showMerge();
     if (QUESTIONS[hash - 1] && answers.length >= hash - 1) return showQuestion(hash - 1);
     setSky(1);
     show('start');
@@ -439,7 +617,13 @@ if (typeof document !== 'undefined') {
   }));
   $('next').onclick = route;
   $('again').onclick = showMatch;
-  $('again-train').onclick = showTrain;
+  $('again-merge').onclick = showMerge;
+  $('sound').onclick = () => {
+    const state = load();
+    save({ ...state, quiet: !state.quiet });
+    showSound();
+  };
+  showSound();
   addEventListener('hashchange', route);
   route();
 }
