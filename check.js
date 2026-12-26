@@ -14,6 +14,7 @@ for (const q of QUESTIONS) assert(q.text && q.choices.length === 2 && q.choices.
 for (const r of RESULTS) {
   for (const key of ['id', 'name', 'say', 'about', 'place']) assert(r[key], `${r.name || r.id}: ${key} 가 비었어용`);
 }
+for (const [, file] of read('index.html').matchAll(/url\((.+?)\)/g)) assert(fs.existsSync(`${__dirname}/${file}`), `파일 없음: ${file}`);
 for (const { id, name } of ALBUM) {
   assert(name, `이름 없음: ${id}`);
   assert(fs.existsSync(`${__dirname}/img/${id}.png`), `그림 없음: ${id}.png`);

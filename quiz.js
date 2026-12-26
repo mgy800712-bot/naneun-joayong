@@ -33,19 +33,11 @@ function quizOf(day) {
 if (typeof document !== 'undefined') {
   const $ = id => document.getElementById(id);
 
-  // 아침 → 낮 → 노을 → 밤. [하늘 위, 하늘 아래]
-  const SKY = [
-    ['#ffd3a8', '#fff1d6'], ['#bfe7f5', '#fff3da'], ['#8fd6f2', '#e4f7f4'],
-    ['#7ccdf0', '#ddf5f1'], ['#7ccdf0', '#e6f6e4'], ['#8ed0ea', '#fff0cf'],
-    ['#ffc98f', '#ffe9c7'], ['#ff9e6d', '#ffd3a1'], ['#27306b', '#5f5490'],
-  ];
+  const SKY = ['day', 'day', 'day', 'day', 'day', 'dusk', 'dusk', 'dusk', 'night'];
 
   const setSky = step => {
-    const style = document.documentElement.style;
-    style.setProperty('--sky-top', SKY[step][0]);
-    style.setProperty('--sky-bottom', SKY[step][1]);
-    style.setProperty('--day', step / (SKY.length - 1));
-    document.body.classList.toggle('night', step === SKY.length - 1);
+    document.documentElement.style.setProperty('--day', step / (SKY.length - 1));
+    document.body.className = SKY[step];
   };
 
   const show = id => {
