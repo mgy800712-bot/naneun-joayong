@@ -1,0 +1,233 @@
+const answers = []; // 질문마다 0(첫째) 또는 1(둘째)
+
+function pick(answers) {
+  const votes = [0, 0, 0];
+  answers.forEach((answer, i) => { votes[QUESTIONS[i].axis] += answer; });
+  return RESULTS[votes.reduce((index, vote) => index * 2 + (vote >= 2), 0)];
+}
+
+const DAILY = 5;
+const ALBUM = [...RESULTS, ...FRIENDS];
+
+// 씨앗이 같으면 늘 같은 순서로 섞는다. 그래야 같은 날 누구에게나 같은 문제가 나온다.
+function shuffle(list, seed) {
+  const result = [...list];
+  for (let i = result.length - 1; i > 0; i--) {
+    seed = seed * 48271 % 2147483647;
+    const j = seed % (i + 1);
+    [result[i], result[j]] = [result[j], result[i]];
+  }
+  return result;
+}
+
+function quizOf(day) {
+  const order = shuffle(PLACES, 1);
+  return Array.from({ length: DAILY }, (_, i) => {
+    const seed = day * DAILY + i;
+    const place = order[seed % order.length];
+    const others = shuffle(PLACES.filter(p => p.kind === place.kind && p !== place), seed).slice(0, 3);
+    return { place, choices: shuffle([place, ...others], seed) };
+  });
+}
+
+if (typeof document !== 'undefined') {
+  const $ = id => document.getElementById(id);
+
+  // 아침 → 낮 → 노을 → 밤. [하늘 위, 하늘 아래]
+  const SKY = [
+    ['#ffd3a8', '#fff1d6'], ['#bfe7f5', '#fff3da'], ['#8fd6f2', '#e4f7f4'],
+    ['#7ccdf0', '#ddf5f1'], ['#7ccdf0', '#e6f6e4'], ['#8ed0ea', '#fff0cf'],
+    ['#ffc98f', '#ffe9c7'], ['#ff9e6d', '#ffd3a1'], ['#27306b', '#5f5490'],
+  ];
+
+  const setSky = step => {
+    const style = document.documentElement.style;
+    style.setProperty('--sky-top', SKY[step][0]);
+    style.setProperty('--sky-bottom', SKY[step][1]);
+    style.setProperty('--day', step / (SKY.length - 1));
+    document.body.classList.toggle('night', step === SKY.length - 1);
+  };
+
+  const show = id => {
+    document.querySelectorAll('main > section').forEach(section => { section.hidden = section.id !== id; });
+    scrollTo(0, 0);
+    $(id).querySelector('[tabindex]').focus({ preventScroll: true });
+  };
+
+  const share = async (button, text) => {
+    try {
+      if (navigator.share) return await navigator.share({ title: document.title, text, url: location.href });
+      await navigator.clipboard.writeText(`${text} ${location.href}`);
+      button.textContent = '복사했어용! 붙여 넣어 봐용';
+    } catch (error) {
+      if (error.name !== 'AbortError') prompt('아래 주소를 복사해 주세용', location.href);
+    }
+  };
+
+  const ask = (count, text, choices, onPick) => {
+    $('count').textContent = count;
+    $('question').textContent = text;
+    $('choices').replaceChildren(...choices.map((choice, i) => {
+      const button = document.createElement('button');
+      button.textContent = choice;
+      button.onclick = () => onPick(i);
+      return button;
+    }));
+    show('ask');
+  };
+
+  const showQuestion = i => {
+    const question = QUESTIONS[i];
+    setSky(i);
+    $('ask').classList.remove('quiz');
+    $('previous').textContent = '이전으로';
+    $('previous').href = `#${i || ''}`;
+    ask(`${i + 1} / ${QUESTIONS.length}`, question.text, question.choices, value => {
+      answers[i] = value;
+      location.hash = i + 1 < QUESTIONS.length ? i + 2 : pick(answers).id;
+    });
+  };
+
+  // 오늘 푼 문제와 모은 조아용은 이 기기에만 남는다. 저장이 막힌 브라우저에서는 화면을 닫을 때까지만 기억한다.
+  let saved = {};
+  const load = () => {
+    try { saved = JSON.parse(localStorage.getItem('joayong')) || saved; } catch {}
+    const now = new Date();
+    const day = Date.UTC(now.getFullYear(), now.getMonth(), now.getDate()) / 864e5;
+    return {
+      day,
+      marks: saved.day === day ? saved.marks : [],
+      album: (saved.album || []).filter(id => ALBUM.some(friend => friend.id === id)),
+    };
+  };
+  const save = state => {
+    saved = state;
+    try { localStorage.setItem('joayong', JSON.stringify(state)); } catch {}
+  };
+
+  const showQuiz = () => {
+    const { day, marks } = load();
+    if (marks.length >= DAILY) return showToday();
+    const { place, choices } = quizOf(day)[marks.length];
+    setSky(marks.length + 2);
+    $('ask').classList.add('quiz');
+    $('previous').textContent = '처음으로';
+    $('previous').href = '#';
+    ask(`여기 어디용? ${marks.length + 1} / ${DAILY}`, place.hint, choices.map(({ name }) => name), i => {
+      const state = load();
+      // 자정이 지났거나 다른 창에서 이미 풀었으면 지금 차례의 문제로 다시
+      if (state.day !== day || state.marks.length !== marks.length) return showQuiz();
+      const right = choices[i] === place;
+      const rest = ALBUM.filter(({ id }) => !state.album.includes(id));
+      const friend = right ? rest[Math.floor(Math.random() * rest.length)] : undefined;
+      state.marks.push(right);
+      if (friend) state.album.push(friend.id);
+      save(state);
+      showFound(place, right, friend, state);
+    });
+  };
+
+  const showFound = (place, right, friend, { marks, album }) => {
+    $('found-who').textContent = right ? '딩동댕! 맞혔어용' : '정답은 여기였어용';
+    $('found-name').textContent = friend ? friend.name : right ? '도감 완성!' : '아쉬워용!';
+    $('found-say').hidden = $('found-picture').hidden = !friend;
+    if (friend) {
+      $('found-say').textContent = `도감 ${album.length}번째 친구예용`;
+      $('found-picture').src = `img/${friend.id}.png`;
+      $('found-picture').alt = friend.name;
+    }
+    $('found-place').textContent = place.name;
+    $('found-place').href = place.link;
+    $('found-hint').textContent = place.hint;
+    $('next').textContent = marks.length < DAILY ? '다음 문제' : '오늘 점수 보기';
+    show('found');
+  };
+
+  const showToday = () => {
+    const { marks, album } = load();
+    const score = marks.filter(Boolean).length;
+    const row = marks.map(right => (right ? '🟢' : '⚪')).join('');
+    setSky(SKY.length - 1);
+    $('score').textContent = `${DAILY}개 중 ${score}개 맞혔어용`;
+    $('marks').textContent = row;
+    $('to-album').textContent = `조아용 도감 보기 (${album.length} / ${ALBUM.length})`;
+    $('share-today').textContent = '점수 자랑하기';
+    $('share-today').onclick = () => share($('share-today'),
+      `여기 어디용? ${score} / ${DAILY}\n${row}\n조아용 도감 ${album.length} / ${ALBUM.length}\n`);
+    show('today');
+  };
+
+  const showAlbum = () => {
+    const { marks, album } = load();
+    setSky(1);
+    $('album-count').textContent = album.length < ALBUM.length
+      ? `${ALBUM.length}명 중 ${album.length}명 모았어용` : `${ALBUM.length}명을 다 모았어용! 대단해용!`;
+    // 새로 만난 친구가 맨 앞. 못 만난 친구는 물음표로 둔다(그림을 검게 칠하는 것도 변형이라 하지 않는다).
+    const met = album.map(id => ALBUM.find(friend => friend.id === id)).reverse();
+    $('friends').replaceChildren(...ALBUM.map((_, i) => {
+      const item = document.createElement('li');
+      if (!met[i]) {
+        item.textContent = '?';
+        item.ariaLabel = '아직 못 만난 조아용';
+        return item;
+      }
+      const { id, name } = met[i];
+      const image = new Image();
+      image.loading = 'lazy';
+      image.src = `img/${id}.png`;
+      image.alt = '';
+      item.append(image, name);
+      return item;
+    }));
+    $('to-quiz').textContent = marks.length < DAILY ? '오늘의 문제 풀기' : '오늘 점수 보기';
+    show('album');
+  };
+
+  const showResult = result => {
+    const mine = answers.length === QUESTIONS.length && pick(answers) === result;
+    setSky(1);
+    $('who').textContent = mine ? '나는' : '이 조아용은';
+    $('name').textContent = result.name;
+    $('say').textContent = result.say;
+    $('picture').src = `img/${result.id}.png`;
+    $('picture').alt = result.name;
+    $('about').textContent = result.about;
+    $('place').textContent = result.place;
+    $('place').href = result.link;
+    $('retry').textContent = mine ? '다시 해 볼래용' : '나도 해 볼래용';
+    $('share').textContent = '결과 자랑하기';
+    $('share').onclick = () => share($('share'),
+      mine ? `나는 ${result.name}! 너는 어떤 조아용이에용?` : `${result.name}을 만나 봐용!`);
+    show('result');
+  };
+
+  const route = () => {
+    const hash = location.hash.slice(1);
+    const result = RESULTS.find(({ id }) => id === hash);
+    if (result) return showResult(result);
+    if (hash === 'quiz') return showQuiz();
+    if (hash === 'album') return showAlbum();
+    if (QUESTIONS[hash - 1] && answers.length >= hash - 1) return showQuestion(hash - 1);
+    setSky(1);
+    show('start');
+  };
+
+  $('lineup').append(...RESULTS.map(({ id, name }) => {
+    const image = new Image();
+    image.src = `img/${id}.png`;
+    image.alt = name;
+    return image;
+  }));
+  $('news').append(...NEWS.map(({ text, link }) => {
+    const item = document.createElement('li');
+    const anchor = document.createElement('a');
+    anchor.href = link;
+    anchor.target = '_blank';
+    anchor.textContent = text;
+    item.append(anchor);
+    return item;
+  }));
+  $('next').onclick = showQuiz;
+  addEventListener('hashchange', route);
+  route();
+}

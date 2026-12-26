@@ -1,0 +1,56 @@
+// 내용을 고친 뒤 확인: node check.js
+const assert = require('node:assert');
+const fs = require('node:fs');
+const vm = require('node:vm');
+
+const read = name => fs.readFileSync(`${__dirname}/${name}`, 'utf8');
+const { NEWS, QUESTIONS, RESULTS, PLACES, ALBUM, pick, quizOf } = vm.runInNewContext(
+  `${read('content.js')}\n${read('quiz.js')}\n({ NEWS, QUESTIONS, RESULTS, PLACES, ALBUM, pick, quizOf })`);
+
+for (const axis of [0, 1, 2]) {
+  assert.equal(QUESTIONS.filter(q => q.axis === axis).length, 3, `갈래 ${axis} 질문은 3개여야 해용`);
+}
+for (const q of QUESTIONS) assert(q.text && q.choices.length === 2 && q.choices.every(Boolean), `빈 질문: ${q.text}`);
+for (const r of RESULTS) {
+  for (const key of ['id', 'name', 'say', 'about', 'place']) assert(r[key], `${r.name || r.id}: ${key} 가 비었어용`);
+}
+for (const { id, name } of ALBUM) {
+  assert(name, `이름 없음: ${id}`);
+  assert(fs.existsSync(`${__dirname}/img/${id}.png`), `그림 없음: ${id}.png`);
+}
+assert.equal(new Set(ALBUM.map(f => f.id)).size, ALBUM.length, '도감에 같은 조아용이 두 번 있어용');
+for (const { link } of [...RESULTS, ...NEWS, ...PLACES]) assert(link.startsWith('https://'), `주소 확인: ${link}`);
+
+const count = {};
+for (let n = 0; n < 512; n++) {
+  const { id } = pick([...n.toString(2).padStart(9, '0')].map(Number));
+  count[id] = (count[id] || 0) + 1;
+}
+assert.deepEqual(Object.values(count), Array(8).fill(64), '결과가 고르게 나오지 않아용');
+assert.equal(pick(Array(9).fill(0)).id, 'nongchon');
+assert.equal(pick(Array(9).fill(1)).id, 'dokseo');
+assert.equal(pick([0, 1, 0, 1, 0, 0, 1, 0, 0]).id, 'noripark'); // 신나게·동네·여럿이
+
+assert.equal(new Set(PLACES.map(p => p.name)).size, PLACES.length, '같은 장소가 두 번 있어용');
+for (const p of PLACES) {
+  assert(p.name && p.hint, `빈 문제: ${p.name}`);
+  assert(!p.hint.includes(p.name), `힌트에 답이 있어용: ${p.name}`);
+  assert(PLACES.filter(q => q.kind === p.kind).length >= 4, `${p.kind} 장소가 4곳보다 적어용`);
+}
+const cycle = Math.floor(PLACES.length / 5); // 이만큼의 날 동안은 같은 문제가 다시 나오지 않는다
+const position = [0, 0, 0, 0];
+for (let day = 20800; day < 21200; day++) {
+  const names = [];
+  for (let d = day; d < day + cycle; d++) names.push(...quizOf(d).map(q => q.place.name));
+  assert.equal(new Set(names).size, cycle * 5, `${day}일째부터 같은 문제가 겹쳐용`);
+  for (const { place, choices } of quizOf(day)) {
+    assert.equal(new Set(choices.map(c => c.name)).size, 4, '보기는 서로 다른 4곳이어야 해용');
+    assert(choices.includes(place), `보기에 답이 없어용: ${place.name}`);
+    assert(choices.every(c => c.kind === place.kind), '보기는 같은 종류여야 해용');
+    position[choices.indexOf(place)]++;
+  }
+}
+assert(Math.min(...position) > 400, `답 자리가 쏠렸어용: ${position}`);
+assert.deepEqual(quizOf(20813), quizOf(20813), '같은 날은 같은 문제여야 해용');
+
+console.log(`이상 없어용: 결과 8가지가 고르게 나오고, 장소 ${PLACES.length}곳이 ${cycle}일 동안 안 겹치고, 도감은 ${ALBUM.length}명이에용 (답 자리 ${position})`);
