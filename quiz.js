@@ -619,6 +619,12 @@ if (typeof document !== 'undefined') {
   };
   const seasonAt = n => SEASONS.findLast(({ from }) => n >= from);
   const level = () => SEASONS.forEach(({ name }) => { $('scene').querySelector(`.${name}`).style.translate = ''; });
+  let pictures;
+  // 계단 그림을 한꺼번에 미리 받는다. 다 받기 전이나 못 받았을 때는 색 판으로 보여서 그대로 오를 수 있다
+  const loadStairs = () => {
+    pictures ??= ['gold', ...new Set(CLIMB.map(({ stair }) => stair))].map(kind => Object.assign(new Image(), { src: `stairs/${kind}.webp` }));
+    Promise.all(pictures.map(picture => picture.decode())).then(() => $('world').classList.add('drawn'), () => { pictures = undefined; });
+  };
   const showStairs = rival => {
     const world = $('world');
     const game = climbing = {};
@@ -784,6 +790,7 @@ if (typeof document !== 'undefined') {
     look(0, 0);
     face();
     count();
+    loadStairs();
     $('scene').classList.add('climb'); // 계단 오르기를 열 때만 풍경 그림을 받는다
     level();
     season();

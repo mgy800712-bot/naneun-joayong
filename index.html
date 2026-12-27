@@ -203,6 +203,7 @@ section > .end { width: min(300px, 86%); }
 #gauge.low { background: #e0483e; }
 #field { container-type: inline-size; position: relative; flex: 1; margin: 0 -10px; overflow-y: clip; touch-action: none; user-select: none; -webkit-user-select: none; }
 #world { position: absolute; left: 50%; bottom: 30%; transition: translate .09s linear; }
+#world:not(.drawn) .stair { height: 4cqw; border-radius: 1.5cqw; background-color: #b9824f; background-size: 0; }
 /* 그림의 윗면 가운데를 밟게 조금 올린다 */
 .stair { position: absolute; width: 16cqw; height: 5cqw; translate: -50% calc(100% - 1cqw); background: center top / 100% auto no-repeat; font: 400 3.6cqw/5.6cqw Jua, sans-serif; text-align: center; -webkit-text-stroke: 4px #fff; paint-order: stroke fill; }
 .stair.gone { translate: -50% 45cqw; opacity: 0; transition: translate .5s ease-in, opacity .5s; }
@@ -435,6 +436,6 @@ body.snow #stairs-count { -webkit-text-stroke-color: #1d285e; }
   </section>
 </main>
 <script src="content.js?v=827abc8b"></script>
-<script src="quiz.js?v=f6a44b11"></script>
+<script src="quiz.js?v=c9d07697"></script>
 </body>
 </html>
