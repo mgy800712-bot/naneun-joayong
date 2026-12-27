@@ -155,6 +155,7 @@ if (typeof document !== 'undefined') {
     document.querySelectorAll('main > section').forEach(section => { section.hidden = section.id !== id; });
     $('scene').classList.toggle('park', id === 'merge');
     $('scene').classList.toggle('village', id === 'match');
+    $('scene').classList.toggle('ride', ['found', 'today', 'album'].includes(id) || (id === 'ask' && $('ask').classList.contains('quiz')));
     scrollTo(0, 0);
     $(id).querySelector('[tabindex]').focus({ preventScroll: true });
   };
@@ -213,45 +214,65 @@ if (typeof document !== 'undefined') {
     try { localStorage.setItem('joayong', JSON.stringify(state)); } catch {}
   };
 
-  const askPlace = (count, { place, choices }, onAnswer) => {
+  const drawStamps = (box, marks) => box.replaceChildren(...Array.from({ length: DAILY }, (_, i) => {
+    const slot = document.createElement('i');
+    if (i < marks.length) slot.className = marks[i] ? 'right' : 'wrong';
+    return slot;
+  }));
+
+  // marks 는 이번 표에서 푼 문제들. 풀수록 창밖이 낮, 노을, 밤으로 바뀐다. onAnswer 는 저장을 마치고 다음 화면을 여는 일을 돌려준다.
+  let stamping;
+  const askPlace = (count, { place, choices }, marks, onAnswer) => {
+    setSky(marks.length > 3 ? SKY.length - 1 : marks.length > 1 ? 5 : 0);
     $('ask').classList.add('quiz');
-    ask(count, place.hint, choices.map(({ name }) => name), i => onAnswer(choices[i] === place));
+    drawStamps($('stamps'), marks);
+    preload(`stamp-${marks.length + 1}`);
+    let picked = false;
+    ask(count, place.hint, choices.map(({ name }) => name), i => {
+      if (picked) return; // 도장이 찍히는 동안 또 눌러도 한 번만
+      picked = true;
+      const right = choices[i] === place;
+      const stamped = [...marks, right]; // 저장이 막힌 기기에서는 onAnswer 가 marks 도 늘린다
+      const next = onAnswer(right);
+      if (!next || !right) return next?.();
+      drawStamps($('stamps'), stamped);
+      $('stamps').children[stamped.length - 1].classList.add('new');
+      stamping = setTimeout(next, 900);
+    });
   };
 
   const showQuiz = () => {
     const { day, marks } = load();
     if (marks.length >= DAILY) return showToday();
     const question = quizOf(day)[marks.length];
-    setSky(marks.length + 2);
     $('previous').textContent = '처음으로';
     $('previous').href = '#';
-    askPlace(`여기 어디용? ${marks.length + 1} / ${DAILY}`, question, right => {
+    askPlace(`여기 어디용? ${marks.length + 1} / ${DAILY}`, question, marks, right => {
       const state = load();
       // 자정이 지났거나 다른 창에서 이미 풀었으면 지금 차례의 문제로 다시
-      if (state.day !== day || state.marks.length !== marks.length) return showQuiz();
+      if (state.day !== day || state.marks.length !== marks.length) return showQuiz;
       const rest = ALBUM.filter(({ id }) => !state.album.includes(id));
       const friend = right ? rest[Math.floor(Math.random() * rest.length)] : undefined;
       state.marks.push(right);
       if (friend) state.album.push(friend.id);
       save(state);
-      showFound(question.place, right, friend, state);
+      return () => showFound(question.place, right, friend, state);
     });
   };
 
   // 더 풀기: 조아용을 모으지 않고 저장도 하지 않는다. 다 떨어질 때까지 같은 문제가 다시 나오지 않는다.
   let more = [];
-  let solved = 0;
+  const solved = [];
   const showMore = () => {
     const { day, marks } = load();
     if (marks.length < DAILY) return location.replace('#quiz');
     if (!more.length) more = moreOf(day, randomSeed());
     const question = more.pop();
-    setSky(solved % (SKY.length - 1));
     $('previous').textContent = '그만 풀기';
     $('previous').href = '#quiz';
-    askPlace(`더 풀기 ${solved + 1}번째`, question, right => {
-      solved++;
-      showFound(question.place, right);
+    askPlace(`더 풀기 ${solved.length + 1}번째`, question, solved.slice(solved.length - solved.length % DAILY), right => {
+      solved.push(right);
+      return () => showFound(question.place, right);
     });
   };
 
@@ -280,7 +301,7 @@ if (typeof document !== 'undefined') {
     const row = marks.map(right => (right ? '🟢' : '⚪')).join('');
     setSky(SKY.length - 1);
     $('score').textContent = `${DAILY}개 중 ${score}개 맞혔어용`;
-    $('marks').textContent = row;
+    drawStamps($('marks'), marks);
     $('tomorrow').textContent = album.length < ALBUM.length ? '새 조아용은 내일 또 만나용' : '내일 새 문제가 나와용';
     $('to-album').textContent = `조아용 도감 보기 (${album.length} / ${ALBUM.length})`;
     $('share-today').textContent = '점수 자랑하기';
@@ -835,6 +856,7 @@ if (typeof document !== 'undefined') {
   };
 
   const route = () => {
+    clearTimeout(stamping); // 도장이 찍히는 사이 다른 화면으로 갔으면 끌고 오지 않게
     const hash = location.hash.slice(1);
     const result = RESULTS.find(({ id }) => id === hash);
     if (result) return showResult(result);

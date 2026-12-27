@@ -54,6 +54,10 @@ body.dusk #scene .dusk, body.night #scene .night { opacity: 1; }
 #scene.village .day { --sky: #b7dbec; --picture: url(bg/village-day.webp); }
 #scene.village .dusk { --sky: #f7c4b2; --picture: url(bg/village-dusk.webp); }
 #scene.village .night { --sky: #1f2857; --picture: url(bg/village-night.webp); }
+/* 여기 어디용과 도감은 경전철 창가다 */
+#scene.ride .day { --sky: #c4dde6; --picture: url(bg/ride-day.webp); }
+#scene.ride .dusk { --sky: #f0bfae; --picture: url(bg/ride-dusk.webp); }
+#scene.ride .night { --sky: #292e58; --picture: url(bg/ride-night.webp); }
 /* 계단 오르기의 네 계절. 위 계절이 서서히 덮이도록 지난 계절은 밑에 그대로 둔다 */
 #scene.climb .spring { --sky: #c2e2ed; --picture: url(stairs/spring.webp); }
 #scene.climb .autumn { --sky: #aad6ec; --picture: url(stairs/autumn.webp); }
@@ -62,7 +66,7 @@ body.dusk #scene .dusk, body.night #scene .night { opacity: 1; }
 body:is(.spring, .autumn, .maple, .snow) #scene .spring, body:is(.autumn, .maple, .snow) #scene .autumn, body:is(.maple, .snow) #scene .maple, body.snow #scene .snow { opacity: 1; }
 /* 넓은 화면에서는 휴대전화 모양 칸 안에서 논다 */
 @media (min-aspect-ratio: 1) {
-  body:is(.spring, .autumn, .maple, .snow) #scene, #scene:is(.park, .village) { inset: -108% calc(50% - 240px) 0; mask-image: none; }
+  body:is(.spring, .autumn, .maple, .snow) #scene, #scene:is(.park, .village, .ride) { inset: -108% calc(50% - 240px) 0; mask-image: none; }
   #field { overflow: clip; }
 }
 main { max-width: 480px; margin: auto; }
@@ -96,8 +100,23 @@ button:active, .button:active { translate: 0 3px; box-shadow: 0 1px 0 rgb(23 56 
 }
 body.night #sun { background: #fff6cf; box-shadow: 0 0 0 12px rgb(255 246 207 / .16); }
 #ask .words { margin: auto 0; padding: 12px 24px 28px; text-align: center; transition: color .7s; }
-body.night :is(#ask .words, #previous) { color: var(--paper); }
-.quiz #question { font-size: clamp(25px, 7vw, 31px); }
+body.night :is(#ask:not(.quiz) .words, #previous) { color: var(--paper); }
+/* 문제는 기차표에 적힌다. 모서리는 그대로 두고 가운데만 글 길이만큼 늘어난다 */
+#ask.quiz header, #ask:not(.quiz) .stamps { display: none; }
+#ask.quiz .words, #today header { margin: 5dvh 16px 0; padding: 0 2px 4px; border: 30px solid transparent; border-image: url(bg/ticket.webp) 20% fill / 40px; color: var(--ink); }
+.quiz #question { font-size: clamp(24px, 6.6vw, 30px); }
+.stamps { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; max-width: 290px; margin: 10px auto; }
+.stamps i { display: grid; place-items: center; aspect-ratio: 1; border: 2px dashed rgb(194 69 61 / .4); border-radius: 50%; font: 400 24px/1 Jua, sans-serif; color: rgb(194 69 61 / .55); }
+.stamps .wrong::before { content: '×'; }
+.stamps .right { border: 0; background: var(--stamp) center / contain no-repeat; rotate: -9deg; }
+.stamps .right:nth-child(even) { rotate: 7deg; }
+.stamps .right:nth-child(1) { --stamp: url(bg/stamp-1.webp); }
+.stamps .right:nth-child(2) { --stamp: url(bg/stamp-2.webp); }
+.stamps .right:nth-child(3) { --stamp: url(bg/stamp-3.webp); }
+.stamps .right:nth-child(4) { --stamp: url(bg/stamp-4.webp); }
+.stamps .right:nth-child(5) { --stamp: url(bg/stamp-5.webp); }
+.stamps .new { animation: stamp .35s cubic-bezier(.5, 0, .9, .6) backwards; }
+@keyframes stamp { from { scale: 4; opacity: 0; } 70% { scale: .85; opacity: 1; } }
 .pair { display: flex; gap: 13px; }
 :is(.pair, .games) > * { flex: 1; padding-inline: 4px; font-size: clamp(16px, 4.8vw, 19px); }
 .games { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
@@ -112,7 +131,7 @@ body.night :is(#ask .words, #previous) { color: var(--paper); }
 .name { font-size: clamp(38px, 11.4vw, 50px); line-height: 1.15; }
 .say {
   position: relative; width: fit-content; margin: 14px auto 0; padding: 9px 20px; font-size: 21px;
-  background: var(--paper); border-radius: 18px;
+  background: var(--paper); color: var(--ink); border-radius: 18px;
 }
 .say::after { content: ''; position: absolute; left: 50%; bottom: -9px; translate: -50% 0; border: 10px solid transparent; border-top-color: var(--paper); border-bottom: 0; }
 .picture { display: block; width: 100%; aspect-ratio: 830 / 552; margin: 8px 0 -40px; position: relative; z-index: 1; }
@@ -129,21 +148,19 @@ body.night :is(#ask .words, #previous) { color: var(--paper); }
 #found:has(.picture[hidden]) header { margin: auto 0; }
 #found:has(.picture[hidden]) .ground { flex: none; }
 #found-hint { margin-top: 8px; }
-#today header { margin: auto 0; color: var(--paper); }
-#marks { margin-top: 18px; font-size: 34px; letter-spacing: 6px; }
 #album .actions { margin-top: 14px; }
 #friends {
   display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; padding: 22px 14px 40px; list-style: none;
-  font-size: clamp(12px, 3.7vw, 15px); line-height: 1.25; text-align: center;
+  font-size: clamp(11.5px, 3.5vw, 15px); letter-spacing: -.03em; line-height: 1.25; text-align: center;
 }
-#friends li { display: grid; align-content: center; min-height: 64px; padding: 8px 2px; border-radius: 18px; background: var(--paper); overflow: hidden; }
-#friends li[aria-label] { background: rgb(255 253 244 / .72); font-size: 34px; color: var(--hill-deep); }
+#friends li { display: grid; align-content: center; min-height: 72px; border: 9px solid transparent; border-image: url(bg/ticket.webp) 20% fill / 15px; }
+#friends li[aria-label] { opacity: .8; font-size: 30px; color: rgb(194 69 61 / .7); }
 #friends img { width: 100%; aspect-ratio: 830 / 552; }
 
 #match .name { font-size: clamp(30px, 9vw, 40px); }
 #match .ground { padding-top: 0; }
 #match .sheet { display: grid; align-content: center; min-height: 130px; padding-block: 12px; }
-body:is(.night, .snow) :is(#match, #merge, #stairs) :is(header, .credit, .ground, #stairs-count) { color: var(--paper); }
+body:is(.night, .snow) :is(#found, #match, #merge, #stairs) :is(header, .credit, .ground, #stairs-count) { color: var(--paper); }
 #cards {
   --coin: url(bg/coin.webp) center / contain no-repeat; --plum: url(bg/plum.webp) center / contain no-repeat;
   container-type: inline-size; position: relative; display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; width: min(100% - 28px, 48dvh); margin: 14px auto; }
@@ -245,7 +262,7 @@ body.snow #stairs-count { -webkit-text-stroke-color: #1d285e; }
 
 .credit { margin-top: 12px; font-size: 13px; text-align: center; }
 
-@media (prefers-reduced-motion: reduce) { :root, body, #scene div, #ask .words, #cards button::before, #world, #scene, .stair.gone { transition: none; } .ring, .points, .reveal, .danger #well { animation: none; } }
+@media (prefers-reduced-motion: reduce) { :root, body, #scene div, #ask .words, #cards button::before, #world, #scene, .stair.gone { transition: none; } .ring, .points, .reveal, .danger #well, .stamps .new { animation: none; } }
 </style>
 </head>
 <body>
@@ -275,6 +292,7 @@ body.snow #stairs-count { -webkit-text-stroke-color: #1d285e; }
     <header><div id="sun"></div></header>
     <div class="words">
       <p id="count"></p>
+      <div id="stamps" class="stamps" aria-hidden="true"></div>
       <h2 id="question" tabindex="-1"></h2>
     </div>
     <div class="ground">
@@ -323,7 +341,7 @@ body.snow #stairs-count { -webkit-text-stroke-color: #1d285e; }
         <button id="next" class="main"></button>
         <a id="found-out" class="button"></a>
       </div>
-      <p class="credit">조아용 그림: 용인특례시 (공공누리 제4유형)<br>배경 그림: AI(Gemini)로 제작</p>
+      <p class="credit">조아용 그림: 용인특례시 (공공누리 제4유형)<br>경전철·도장 그림: AI(Gemini)로 제작</p>
     </div>
   </section>
 
@@ -331,7 +349,7 @@ body.snow #stairs-count { -webkit-text-stroke-color: #1d285e; }
     <header>
       <p>오늘의 문제 끝!</p>
       <h2 id="score" class="name" tabindex="-1"></h2>
-      <p id="marks" aria-hidden="true"></p>
+      <div id="marks" class="stamps" aria-hidden="true"></div>
       <p id="tomorrow"></p>
     </header>
     <div class="ground">
@@ -441,11 +459,11 @@ body.snow #stairs-count { -webkit-text-stroke-color: #1d285e; }
       <div class="actions">
         <a class="button" href="#">처음으로</a>
       </div>
-      <p class="credit">조아용 그림: 용인특례시 (공공누리 제4유형)<br>배경 그림: AI(Gemini)로 제작</p>
+      <p class="credit">조아용 그림: 용인특례시 (공공누리 제4유형)<br>경전철·도장 그림: AI(Gemini)로 제작</p>
     </div>
   </section>
 </main>
 <script src="content.js?v=09555177"></script>
-<script src="quiz.js?v=1f4b54de"></script>
+<script src="quiz.js?v=d0d0b2c3"></script>
 </body>
 </html>
