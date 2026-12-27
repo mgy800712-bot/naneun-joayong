@@ -5,8 +5,8 @@ const fs = require('node:fs');
 const vm = require('node:vm');
 
 const read = name => fs.readFileSync(`${__dirname}/${name}`, 'utf8');
-const { NEWS, QUESTIONS, RESULTS, PLACES, BALLS, ALBUM, SIZES, DEPTH, SMALL, pick, quizOf, moreOf, spotOf, newGame, drop, tick, CLIMB, SEASONS, POWER, paceOf, turnsAt } = vm.runInNewContext(
-  `${read('content.js')}\n${read('quiz.js')}\n({ NEWS, QUESTIONS, RESULTS, PLACES, BALLS, ALBUM, SIZES, DEPTH, SMALL, pick, quizOf, moreOf, spotOf, newGame, drop, tick, CLIMB, SEASONS, POWER, paceOf, turnsAt })`);
+const { NEWS, QUESTIONS, RESULTS, PLACES, BALLS, ALBUM, SIZES, DEPTH, SMALL, CANDY, STAR, FULL, TRIES, pick, quizOf, moreOf, spotOf, newGame, nextOf, drop, tick, CLIMB, SEASONS, POWER, paceOf, turnsAt } = vm.runInNewContext(
+  `${read('content.js')}\n${read('quiz.js')}\n({ NEWS, QUESTIONS, RESULTS, PLACES, BALLS, ALBUM, SIZES, DEPTH, SMALL, CANDY, STAR, FULL, TRIES, pick, quizOf, moreOf, spotOf, newGame, nextOf, drop, tick, CLIMB, SEASONS, POWER, paceOf, turnsAt })`);
 
 for (const axis of [0, 1, 2]) {
   assert.equal(QUESTIONS.filter(q => q.axis === axis).length, 3, `갈래 ${axis} 질문은 3개여야 해용`);
@@ -16,7 +16,7 @@ for (const r of RESULTS) {
   for (const key of ['id', 'name', 'say', 'about', 'place']) assert(r[key], `${r.name || r.id}: ${key} 가 비었어용`);
   assert(spotOf(r).hint, `${r.name}: 짝 맞추기에 나올 장소 소개(hint)가 없어용`);
 }
-assert.equal(BALLS.length, SIZES.length, '합치기 차례와 크기의 수가 달라용');
+assert.equal(BALLS.length + 2, SIZES.length, '합치기 차례와 크기의 수가 달라용');
 BALLS.forEach(({ id, name, place, link, hint }, i) => {
   assert(name && place && link?.startsWith('https://') && hint, `${id}: 합치기에 나올 이름이나 장소 소개가 없어용`);
   assert(!i || SIZES[i] > SIZES[i - 1], `${id}: 앞 것보다 작아용`);
@@ -30,20 +30,54 @@ BALLS.forEach(({ id, name, place, link, hint }, i) => {
   run(pair, 1);
   assert.deepEqual([pair.balls.length, pair.balls[0].level, pair.top, pair.score], [1, 1, 1, 1], '같은 것 둘은 다음 것 하나가 되어야 해용');
   const last = newGame();
-  drop(last, SIZES.length - 1, 0.31);
-  drop(last, SIZES.length - 1, 0.69);
+  drop(last, BALLS.length - 1, 0.31);
+  drop(last, BALLS.length - 1, 0.69);
   run(last, 2);
   assert(last.balls.length === 0 && last.score > 0, '가장 큰 것 둘은 함께 사라져야 해용');
+
+  const star = newGame();
+  drop(star, 3, 0.5);
+  run(star, 1);
+  drop(star, STAR, 0.5);
+  run(star, 1);
+  assert.deepEqual([star.balls.length, star.balls[0].level], [1, 4], '별은 닿은 것을 한 단계 키워야 해용');
+
+  const candy = newGame();
+  drop(candy, CANDY, 0.11);
+  drop(candy, CANDY, 0.89);
+  drop(candy, 2, 0.31);
+  run(candy, 1);
+  assert.equal(candy.balls.length, 3, '솜사탕은 저절로 사라지면 안 돼용');
+  drop(candy, 2, 0.31);
+  run(candy, 1);
+  assert.deepEqual([...candy.balls.map(({ level }) => level)].sort((a, b) => a - b), [3, CANDY], '합친 곳 바로 옆의 솜사탕만 사라져야 해용');
+
+  const guest = Object.assign(newGame(), { drops: 10, order: { level: 5, left: 2 } });
+  drop(guest, 4, 0.5);
+  drop(guest, 4, 0.5);
+  assert.equal(guest.order.left, 0);
+  const [arrived] = run(guest, 1);
+  assert(arrived.served && guest.served === 1 && nextOf(guest) === STAR && guest.order.left === TRIES[guest.order.level], '손님이 바란 것을 만들면 별을 받고 다음 손님이 타야 해용');
+  const missed = guest.order = { level: 8, left: 0 };
+  drop(guest, 0, 0.1);
+  assert(guest.order !== missed && !guest.stars, '횟수를 넘기면 별 없이 다음 손님으로 바뀌어야 해용');
+
+  const pointsOf = heat => {
+    const game = Object.assign(newGame(), { heat });
+    for (const x of [0.2, 0.2, 0.8, 0.8]) { drop(game, 3, x); run(game, 1); }
+    return game.score;
+  };
+  assert.deepEqual([pointsOf(0), pointsOf(FULL - 1)], [20, 30], '퍼레이드 동안에는 점수가 두 배여야 해용');
 
   // 아무 데나 놓는 사람을 흉내 내, 너무 쉽거나 어려워지지 않았는지 본다
   let seed = 7;
   const random = () => (seed = seed * 48271 % 2147483647) / 2147483647;
   const drops = [];
   for (let n = 0; n < 9; n++) {
-    const game = newGame();
+    const game = newGame(random);
     let count = 0;
     while (!game.over && count < 400) {
-      const level = Math.floor(random() * SMALL);
+      const level = nextOf(game);
       drop(game, level, SIZES[level] + random() * (1 - 2 * SIZES[level]));
       count++;
       run(game, 0.8);
@@ -52,7 +86,7 @@ BALLS.forEach(({ id, name, place, link, hint }, i) => {
     drops.push(count);
   }
   drops.sort((a, b) => a - b);
-  assert(drops[4] >= 55 && drops[4] <= 105, `아무렇게나 놓을 때 끝나는 때가 55~105번을 벗어났어용: ${drops}`);
+  assert(drops[4] >= 50 && drops[4] <= 95, `아무렇게나 놓을 때 끝나는 때가 50~95번을 벗어났어용: ${drops}`);
 }
 for (const file of [...CLIMB.map(({ stair }) => stair), 'gold', ...SEASONS.flatMap(({ name, floats }) => [name, ...floats])]) assert(fs.existsSync(`${__dirname}/stairs/${file}.webp`), `계단 그림이 없어용: ${file}`);
 assert.equal(SEASONS[0].from, 0);

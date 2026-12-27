@@ -184,8 +184,8 @@ body:is(.night, .snow) :is(#found, #match, #merge, #stairs) :is(header, .credit,
 #cards .open::before { rotate: y 90deg; }
 #cards .found { box-shadow: 0 0 0 3px var(--horn); }
 
-/* 조아용 합치기. 길이는 모두 통 너비에 견준 값(cqw)이라 화면이 작아도 규칙이 같다. 24와 120은 quiz.js 의 HANG 두 배와 DEPTH */
-#merge { --wide: min(100% - 36px, (100dvh - 192px) / 1.44); align-items: center; }
+/* 조아용 합치기. 길이는 모두 통 너비에 견준 값(cqw)이라 화면이 작아도 규칙이 같다. 24와 110은 quiz.js 의 HANG 두 배와 DEPTH */
+#merge { --wide: min(100% - 36px, (100dvh - 214px) / 1.34); align-items: center; }
 #merge > * { width: var(--wide); }
 :is(#merge, #stairs) header { display: grid; align-items: center; gap: 8px; }
 #merge header { grid-template-columns: 1fr auto 1fr auto; height: 62px; }
@@ -193,12 +193,21 @@ body:is(.night, .snow) :is(#found, #match, #merge, #stairs) :is(header, .credit,
 #merge header b { display: block; font: 400 27px/1 Jua, sans-serif; }
 :is(#merge, #stairs) h2 { font-size: clamp(15px, 5.3vw, 20px); }
 .sound { width: 40px; padding: 6px 0; border-radius: 12px; font-size: 18px; }
-#next-ball { container-type: inline-size; justify-self: end; position: relative; width: 44px; height: 44px; }
+#next-ball { justify-self: end; width: 44px; height: 44px; }
+:is(#next-ball, #guest-ball) { container-type: inline-size; position: relative; }
+#guest:not([hidden]) { display: flex; align-items: center; gap: 6px; }
+#guest-ball { width: 40px; height: 40px; }
+#merge #guest b { font-size: 17px; }
+#guest.low b { color: #d0392f; }
+#parade { position: relative; flex: none; height: 18px; margin-bottom: 4px; border: 3px solid var(--ink); border-radius: 99px; background: var(--paper); overflow: hidden; }
+#parade::after { content: '퍼레이드'; position: absolute; inset: 0; font: 400 11px/12px Jua, sans-serif; text-align: center; color: var(--ink); }
+#parade.parade::after { content: '퍼레이드! 점수 두 배'; }
+#heat { height: 100%; background: var(--horn); transform-origin: left; }
 #next-ball::before { content: '다음'; position: absolute; right: 100%; top: 50%; translate: -4px -50%; font-size: 13px; white-space: nowrap; }
 @media (max-width: 340px) { #next-ball::before { display: none; } }
-#next-ball .ball, #chain .ball { position: relative; width: 100%; }
+#next-ball .ball, #guest-ball .ball, #chain .ball { position: relative; width: 100%; }
 #box {
-  container-type: inline-size; position: relative; flex: none; aspect-ratio: 1 / 1.44; cursor: pointer;
+  container-type: inline-size; position: relative; flex: none; aspect-ratio: 1 / 1.34; cursor: pointer;
   touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none;
   --star: url(bg/star.webp) center / contain no-repeat; --candy: url(bg/candy.webp) center / contain no-repeat;
 }
@@ -217,12 +226,16 @@ body.night #box::before { background: var(--paper); }
 #car { position: absolute; left: var(--aim); bottom: calc(100% - 12.4cqw); height: 13cqw; translate: -50% 0; }
 .ball { position: absolute; width: var(--size); aspect-ratio: 1; border-radius: 50%; box-shadow: inset 0 0 0 2px var(--ink); }
 #box .ball { left: 0; top: 0; will-change: translate; }
+.ball.candy { background: #ffe6ef url(bg/candy.webp) center / auto 84% no-repeat; }
+.ball.star { background: #24396b url(bg/star.webp) center / 78% no-repeat; }
+.parade #well { animation: parade .5s alternate infinite; }
+@keyframes parade { from { background: rgb(255 246 214 / .8); } to { background: rgb(255 224 120 / .85); } }
 .ball img { position: absolute; max-width: none; pointer-events: none; }
 .ring { position: absolute; width: var(--size); aspect-ratio: 1; border: 5px solid #fff; border-radius: 50%; translate: -50% -50%; animation: ring .35s ease-out both; pointer-events: none; }
 @keyframes ring { from { scale: .6; } to { scale: 1.5; opacity: 0; } }
 .points { position: absolute; z-index: 1; translate: -50% -50%; font: 400 24px/1 Jua, sans-serif; white-space: nowrap; color: var(--ink); -webkit-text-stroke: 5px #fff; paint-order: stroke fill; animation: points .7s ease-out both; pointer-events: none; }
 @keyframes points { to { translate: -50% -220%; opacity: 0; } }
-.reveal { position: absolute; z-index: 2; translate: -50% 0; display: grid; justify-items: center; gap: 6px; font: 400 26px/1.2 Jua, sans-serif; white-space: nowrap; color: var(--ink); -webkit-text-stroke: 6px #fff; paint-order: stroke fill; pointer-events: none; animation: reveal 1.3s both; }
+.reveal { position: absolute; z-index: 2; translate: -50% 0; display: grid; justify-items: center; gap: 6px; font: 400 7cqw/1.25 Jua, sans-serif; white-space: pre; text-align: center; color: var(--ink); -webkit-text-stroke: 6px #fff; paint-order: stroke fill; pointer-events: none; animation: reveal 1.3s both; }
 #box .reveal .ball { position: relative; width: 44cqw; -webkit-text-stroke: 0; }
 :is(#box, #cards) .bit { width: 6cqw; height: 6cqw; margin: -3cqw; }
 .crown { display: block; width: 84px; margin: 0 auto 8px; }
@@ -273,7 +286,7 @@ body.snow #stairs-count { -webkit-text-stroke-color: #1d285e; }
 
 .credit { margin-top: 12px; font-size: 13px; text-align: center; }
 
-@media (prefers-reduced-motion: reduce) { :root, body, #scene div, #ask .words, #cards button::before, #world, #scene, .stair.gone { transition: none; } .ring, .points, .reveal, .danger #well, .stamps .new { animation: none; } }
+@media (prefers-reduced-motion: reduce) { :root, body, #scene div, #ask .words, #cards button::before, #world, #scene, .stair.gone { transition: none; } .ring, .points, .reveal, :is(.danger, .parade) #well, .stamps .new { animation: none; } }
 </style>
 </head>
 <body>
@@ -400,9 +413,11 @@ body.snow #stairs-count { -webkit-text-stroke-color: #1d285e; }
     <header>
       <p><b id="merge-score"></b><span id="merge-best"></span></p>
       <h2 tabindex="-1">조아용 합치기</h2>
+      <p id="guest" hidden><span id="guest-ball" aria-hidden="true"></span><span>손님<b id="guest-left"></b></span></p>
       <div id="next-ball" aria-hidden="true"></div>
       <button class="sound"></button>
     </header>
+    <div id="parade" aria-hidden="true"><div id="heat"></div></div>
     <div id="box" tabindex="0" role="application" aria-label="왼쪽과 오른쪽 화살표로 옮기고 스페이스로 내려용">
       <div id="well"></div>
       <img id="car" src="bg/train.webp" alt="" draggable="false">
@@ -475,6 +490,6 @@ body.snow #stairs-count { -webkit-text-stroke-color: #1d285e; }
   </section>
 </main>
 <script src="content.js?v=9272c42a"></script>
-<script src="quiz.js?v=bc2e171b"></script>
+<script src="quiz.js?v=1292b079"></script>
 </body>
 </html>

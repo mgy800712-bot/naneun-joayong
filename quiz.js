@@ -44,20 +44,44 @@ const spotOf = item => ({ ...PLACES.find(({ name }) => name === item.place), ...
 const randomSeed = () => 1 + Math.floor(Math.random() * 2147483645);
 
 // 조아용 합치기. 길이는 모두 통의 너비를 1로 본 값이고, 높이 0이 넘으면 안 되는 줄이다.
-// 차례마다의 반지름. 자동으로 해 보니 아무 데나 놓으면 90번쯤, 앞을 내다보고 놓으면 164번쯤에서 끝나고, 가장 큰 것은 열다섯 판에 한 번 나왔다.
-const SIZES = [0.056, 0.071, 0.087, 0.104, 0.121, 0.139, 0.158, 0.179, 0.202, 0.228, 0.258];
-const DEPTH = 1.2;
+// 차례마다의 반지름. 끝의 둘은 솜사탕과 별이다. 자동으로 해 보니 아무 데나 놓으면 73번쯤, 앞을 내다보고 놓으면 125번쯤에서 끝나고, 가장 큰 것은 일곱 판에 한 번 나왔다.
+const SIZES = [0.056, 0.071, 0.087, 0.104, 0.121, 0.139, 0.158, 0.179, 0.202, 0.228, 0.258, 0.11, 0.075];
+const CANDY = CHAIN.length; // 합쳐지지 않고 자리만 차지한다. 바로 옆에서 합치면 사라진다
+const STAR = CANDY + 1; // 무엇과 닿아도 그것을 한 단계 키운다. 손님을 태워 주면 받는다
+const DEPTH = 1.1;
 const HANG = 0.12; // 열차가 줄 위로 이만큼 높은 데서 내려 준다
 const SMALL = 5; // 열차가 내려 주는 것은 작은 것 다섯 가지. 그보다 커지면 놀이공원에 노을이 진다
 const NIGHT = 8; // 이만큼 커지면 밤이 되어 불이 켜진다
 const TICK = 1 / 60;
+const CANDY_EVERY = 6; // 이만큼에 한 번 솜사탕이 온다
+const RIDE_EVERY = 22; // 이만큼 내릴 때마다 롤러코스터가 지나가며 통을 흔든다
+const FULL = 20; // 합쳐서 이만큼 채우면 퍼레이드
+const PARADE = 10; // 퍼레이드 시간(초). 점수가 두 배다
+const TRIES = { 5: 10, 6: 16, 7: 26, 8: 42 }; // 손님이 바라는 조아용마다, 몇 번 안에 만들어야 하는지
 
 const BALLS = CHAIN.map(item => spotOf({ ...ALBUM.find(({ id }) => id === item.id), ...item }));
-const newGame = () => ({ balls: [], score: 0, top: 0, combo: 0, over: false });
+// 경전철 손님. 지금까지 만든 가장 큰 것과 그 앞뒤 것을 바라서, 갈수록 어려워진다.
+const orderOf = ({ top, random }) => {
+  const level = Math.max(5, Math.min(8, top + 1 - Math.floor(random() * 3)));
+  return { level, left: TRIES[level] };
+};
+const newGame = (random = Math.random) => ({ balls: [], score: 0, top: 0, combo: 0, over: false, random, sent: 0, stars: 0, drops: 0, served: 0, heat: 0, parade: 0, shake: 0 });
+// 열차가 다음에 실어 올 것
+const nextOf = game => {
+  if (game.stars) {
+    game.stars--;
+    return STAR;
+  }
+  return ++game.sent % CANDY_EVERY ? Math.floor(game.random() * SMALL) : CANDY;
+};
 const drop = (game, level, x) => {
   const ball = { level, x, y: SIZES[level] - HANG, r: SIZES[level], vx: 0, vy: 0, age: 0, high: 0 };
   game.balls.push(ball);
   game.combo = 0;
+  game.drops++;
+  if (game.drops === 3 || game.order?.left === 0) game.order = orderOf(game); // 처음 두 번은 손님 없이 익힌다
+  else if (game.order) game.order.left--;
+  if (game.drops % RIDE_EVERY === 0) game.shake = 1.5;
   return ball;
 };
 
@@ -66,6 +90,9 @@ function tick(game) {
   const merged = [];
   const h = TICK / 6;
   const { balls } = game;
+  const sway = game.shake > 0 ? 7 * Math.sin(game.shake * 12) : 0;
+  game.shake -= TICK;
+  game.parade -= TICK;
   for (const ball of balls) {
     ball.age += TICK;
     ball.r = Math.min(SIZES[ball.level], ball.r + 0.9 * TICK); // 합쳐진 것은 조금씩 커져야 옆 것이 튕겨 나가지 않는다
@@ -73,6 +100,7 @@ function tick(game) {
   for (let part = 0; part < 6; part++) {
     for (const ball of balls) {
       ball.vy += 6 * h;
+      ball.vx += sway * h;
       ball.px = ball.x;
       ball.py = ball.y;
       ball.x += ball.vx * h;
@@ -88,7 +116,8 @@ function tick(game) {
         const far = Math.hypot(dx, dy) || 1e-6;
         const near = a.r + b.r - far;
         if (near <= 0 || a.gone || b.gone) continue;
-        if (a.level === b.level) {
+        const low = Math.min(a.level, b.level);
+        if (low < CANDY && (a.level === b.level || a.level + b.level === low + STAR)) {
           a.gone = b.gone = true;
           pairs.push([a, b]);
           continue;
@@ -112,12 +141,26 @@ function tick(game) {
     for (const [a, b] of pairs) {
       balls.splice(balls.indexOf(a), 1);
       balls.splice(balls.indexOf(b), 1);
-      const level = a.level + 1;
+      const level = Math.min(a.level, b.level) + 1;
+      const eaten = balls.filter(({ level, x, y, r }) => level === CANDY && [a, b].some(ball => Math.hypot(x - ball.x, y - ball.y) < r + ball.r + 0.03));
+      for (const candy of eaten) balls.splice(balls.indexOf(candy), 1);
       game.combo++; // 하나를 놓아 줄줄이 합쳐지면 점수가 두 배, 세 배
-      const points = level * (level + 1) / 2 * game.combo;
-      game.score += points;
-      const event = { a, b, level, points, combo: game.combo, x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 };
-      if (level < SIZES.length) { // 가장 큰 것 둘은 함께 사라진다
+      const event = { a, b, level, eaten, combo: game.combo, x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 };
+      event.points = (level * (level + 1) / 2 * game.combo + eaten.length * 10) * (game.parade > 0 ? 2 : 1);
+      if (level === game.order?.level) {
+        event.served = game.order;
+        event.points += level * 10;
+        game.served++;
+        game.stars++;
+        game.order = orderOf(game);
+      }
+      game.score += event.points;
+      if (game.parade <= 0 && (game.heat += game.combo) >= FULL) {
+        game.heat = 0;
+        game.parade = PARADE;
+        event.parade = true;
+      }
+      if (level < CANDY) { // 가장 큰 것 둘은 함께 사라진다
         event.ball = { ...a, level, gone: false, x: event.x, y: event.y, vx: (a.vx + b.vx) / 2, vy: (a.vy + b.vy) / 2, age: 0, high: 0 };
         balls.push(event.ball);
         game.top = Math.max(game.top, level);
@@ -126,6 +169,7 @@ function tick(game) {
     }
   }
   for (const ball of balls) {
+    if (game.shake > 0) break; // 흔들려서 넘은 것은 봐준다
     ball.high = ball.age > 1 && ball.y < ball.r ? ball.high + TICK : 0;
     if (ball.high > 1.5) game.over = true;
   }
@@ -429,10 +473,15 @@ if (typeof document !== 'undefined') {
 
   // 조아용 합치기
   const ballOf = level => {
-    const { id, color, fit: [x, y, r] } = BALLS[level];
     const ball = document.createElement('div');
     ball.className = 'ball';
-    ball.style.cssText = `--size: ${SIZES[level] * 200}cqw; background: ${color}`;
+    ball.style.setProperty('--size', `${SIZES[level] * 200}cqw`);
+    if (level >= CANDY) {
+      ball.classList.add(level === CANDY ? 'candy' : 'star');
+      return ball;
+    }
+    const { id, color, fit: [x, y, r] } = BALLS[level];
+    ball.style.background = color;
     const image = new Image();
     image.src = `img/${id}.png`;
     image.alt = '';
@@ -491,8 +540,10 @@ if (typeof document !== 'undefined') {
     const { points: record } = load();
     let beaten = !rival;
     const elements = new Map();
-    const random = () => Math.floor(Math.random() * SMALL);
-    let next = random();
+    let next = nextOf(game);
+    const known = new Set(); // 솜사탕과 별은 처음 올 때 한 번만 알려 준다
+    let guest; // 머리말에 보이는 손님
+    let step; // 퍼레이드 음악의 박자
     let held; // 열차에 매달린 것
     let aim = 0.5;
     let last;
@@ -507,14 +558,29 @@ if (typeof document !== 'undefined') {
       if (playing !== game || game.over) return;
       held = { level: next, element: ballOf(next) };
       box.append(held.element);
-      next = random();
+      if (held.level >= CANDY && !known.has(held.level)) {
+        known.add(held.level);
+        tell(held.level === CANDY ? '솜사탕은 안 합쳐져용.\n옆에서 합치면 사라져용' : '별이 왔어용!\n아무 조아용이나 키워 줘용', held.level);
+      }
+      next = nextOf(game);
       $('next-ball').replaceChildren(ballOf(next));
       steer(aim);
     };
     const release = () => {
       if (!held || game.over) return;
+      const { order } = game;
       elements.set(drop(game, held.level, aim), held.element);
       held = undefined;
+      if (game.order !== order) {
+        const { level, left } = game.order;
+        tell(order ? `늦어서 내렸어용.\n다음 손님은 ${left}번 안에!` : `손님이 탔어용!\n${left}번 안에 만들어 줘용`, level, `이 손님은 ${BALLS[level].place}에 가고 싶대용. ${BALLS[level].name}을 만들면 도착해용.`);
+      }
+      showGuest();
+      if (game.drops % RIDE_EVERY === 0) {
+        tell('롤러코스터가 지나가용!\n통이 흔들려용');
+        if (!calm) box.animate([0, -7, 7, -6, 6, -4, 4, 0].map(x => ({ translate: `${x}px 0` })), 1500);
+        navigator.vibrate?.([80, 60, 80, 60, 80]);
+      }
       beep(180, 0.08, 0.08);
       setTimeout(hang, 300);
     };
@@ -527,6 +593,18 @@ if (typeof document !== 'undefined') {
       beaten = true;
       reveal('친구를 이겼어용!');
     };
+    // 손님이 바라는 조아용과 남은 횟수. 손님이 타기 전에는 제목이 보인다
+    const showGuest = () => {
+      const { order } = game;
+      $('merge').querySelector('h2').hidden = order;
+      $('guest').hidden = !order;
+      if (!order) return;
+      if (guest !== order) $('guest-ball').replaceChildren(ballOf(order.level));
+      guest = order;
+      $('guest-left').textContent = `${order.left}번 남음`;
+      $('guest').classList.toggle('low', order.left < 4);
+    };
+    const sky = () => setSky(game.parade > 0 || game.top >= NIGHT ? SKY.length - 1 : game.top >= SMALL ? 5 : 0);
     const chain = () => $('chain').replaceChildren(...BALLS.map(({ color }, level) => {
       if (level <= game.top || level === BALLS.length - 1) return ballOf(level);
       const ball = document.createElement('div');
@@ -536,25 +614,32 @@ if (typeof document !== 'undefined') {
       return ball;
     }));
     // 잠깐 떴다 사라지는 것
-    const flash = (className, x, y, text = '') => {
+    const flash = (className, x, y, text = '', seconds = 0.7) => {
       const element = document.createElement('div');
       element.className = className;
       element.textContent = text;
       element.style.left = `${x * 100}%`;
       element.style.top = `${(y + HANG * 2) * 100}cqw`;
       box.append(element);
-      setTimeout(() => element.remove(), className === 'reveal' ? 1300 : 700);
+      setTimeout(() => element.remove(), seconds * 1000);
       return element;
     };
     // 큰 조아용이 처음 나오거나 친구를 이기면 위쪽에 크게 보여 준다
     const reveal = (text, level) => {
       box.querySelector('.reveal')?.remove(); // 두 가지가 한꺼번에 나와도 겹치지 않게
-      const card = flash('reveal', 0.5, 0.2, text);
+      const seconds = text.includes('\n') ? 2.2 : 1.3;
+      const card = flash('reveal', 0.5, 0.2, text, seconds);
+      card.style.animationDuration = `${seconds}s`;
       if (level !== undefined) card.prepend(ballOf(level));
       beep(523, 0.16, 0.35);
     };
-    const cheer = ({ a, b, ball, level, points, combo, x, y }, fresh) => {
-      for (const old of [a, b]) {
+    const tell = (text, level, more = text) => {
+      reveal(text, level);
+      $('merge-who').textContent = more.replaceAll('\n', ' ');
+    };
+    const cheer = ({ a, b, ball, level, points, combo, x, y, eaten, served, parade }, fresh) => {
+      for (const candy of eaten) burst(box, `${candy.x * 100}%`, `${(candy.y + HANG * 2) * 100}cqw`, ['var(--candy)']);
+      for (const old of [a, b, ...eaten]) {
         elements.get(old).remove();
         elements.delete(old);
       }
@@ -565,15 +650,25 @@ if (typeof document !== 'undefined') {
       }
       const ring = flash('ring', x, y);
       ring.style.setProperty('--size', `${SIZES[a.level] * 260}cqw`);
-      flash('points', Math.min(0.8, Math.max(0.2, x)), y, combo > 1 ? `${combo}연속! +${points}` : `+${points}`);
+      flash('points', Math.min(0.8, Math.max(0.2, x)), y, `${eaten.length ? '냠! ' : ''}${combo > 1 ? `${combo}연속! ` : ''}+${points}`);
       beep(262 * 2 ** ([0, 2, 4, 7, 9][level % 5] / 12 + Math.floor(level / 5) + (combo - 1) / 12), 0.16, 0.22);
       navigator.vibrate?.(Math.min(10 + level * 4, 50));
       burst(box, `${x * 100}%`, `${(y + HANG * 2) * 100}cqw`, ['var(--star)', 'var(--candy)']);
       if (level > SMALL && !calm) box.animate([{ translate: '0 0' }, { translate: '5px 3px' }, { translate: '-4px -2px' }, { translate: '0 0' }], 180);
-      if (!fresh) return;
+      if (fresh) grow(level);
+      if (served) {
+        tell(`${BALLS[level].place} 도착!\n별을 받았어용`, level);
+        showGuest();
+      }
+      if (parade) {
+        tell('퍼레이드 시작!\n점수가 두 배예용');
+        sky();
+      }
+    };
+    const grow = level => {
       chain();
       if (level >= SMALL) reveal(BALLS[level].name, level);
-      setSky(level >= NIGHT ? SKY.length - 1 : level >= SMALL ? 5 : 0);
+      sky();
       $('merge-who').textContent = level === BALLS.length - 1 ? `드디어 ${BALLS[level].place} 도착! 정말 대단해용!` : `${BALLS[level].name} 추천! ${BALLS[level].place}`;
     };
     const finish = () => {
@@ -584,7 +679,7 @@ if (typeof document !== 'undefined') {
       $('merge-crown').hidden = left && !best;
       $('merge-name').textContent = left ? '줄을 넘었어용!' : `${BALLS.at(-1).place}까지 갔어용!`;
       $('merge-total').textContent = `${game.score.toLocaleString()}점`;
-      $('merge-left').textContent = [best && '새 기록이에용!', rival ? (beaten ? '친구를 이겼어용!' : `친구를 이기려면 ${(rival - game.score + 1).toLocaleString()}점 더!`) : left && `${BALLS.at(-1).place}까지 ${left}단계 남았어용`].filter(Boolean).join(' ');
+      $('merge-left').textContent = [best && '새 기록이에용!', game.served && `손님 ${game.served}명을 태워 줬어용!`, rival ? (beaten ? '친구를 이겼어용!' : `친구를 이기려면 ${(rival - game.score + 1).toLocaleString()}점 더!`) : left && `${BALLS.at(-1).place}까지 ${left}단계 남았어용`].filter(Boolean).join(' ');
       showSpot('merge', `${BALLS[game.top].name} 추천!`, BALLS[game.top]);
       challenge($('share-merge'), 'merge', game.score, `조아용 합치기 ${game.score.toLocaleString()}점!`);
       // 놓던 손가락이 단추를 잘못 누르지 않게 조금 뒤에 연다
@@ -593,6 +688,21 @@ if (typeof document !== 'undefined') {
         $('merge-end').hidden = false;
         $('again-merge').focus({ preventScroll: true });
       }, 700);
+    };
+    // 합칠수록 차오르는 막대. 다 차면 퍼레이드 동안 줄어들며 노래가 나온다
+    const TUNE = [523, 659, 784, 659, 698, 880, 1047, 880, 784, 988, 1175, 988, 1047, 784, 659, 784];
+    const march = () => {
+      const lit = game.parade > 0 && !game.over;
+      $('heat').style.scale = `${lit ? game.parade / PARADE : game.heat / FULL} 1`;
+      if (lit !== box.classList.contains('parade')) {
+        for (const element of [box, $('parade')]) element.classList.toggle('parade', lit);
+        sky();
+      }
+      const now = Math.floor(game.parade * 5);
+      if (!lit || now === step) return;
+      step = now;
+      beep(TUNE[(PARADE * 5 - now) % TUNE.length], 0.05, 0.16);
+      if (now % 6 === 0) burst(box, `${10 + Math.random() * 80}%`, `${30 + Math.random() * 40}cqw`, ['var(--star)', 'var(--candy)']);
     };
     const frame = time => {
       if (playing !== game || $('merge').hidden) return;
@@ -609,6 +719,7 @@ if (typeof document !== 'undefined') {
         element.style.scale = ball.r / SIZES[ball.level];
       }
       box.classList.toggle('danger', game.balls.some(({ high }) => high > 0.2));
+      march();
       if (game.over) return finish();
       requestAnimationFrame(frame);
     };
@@ -638,9 +749,11 @@ if (typeof document !== 'undefined') {
     preload('star', 'candy');
     $('merge-end').hidden = true;
     showSpot('merge', rival ? `친구 점수는 ${rival.toLocaleString()}점! 같은 조아용 둘을 붙여 이겨 봐용.` : '같은 조아용 둘이 닿으면 커져용. 빨간 줄을 넘으면 끝나용!');
-    setSky(0);
     score();
     chain();
+    showGuest();
+    march();
+    sky();
     hang();
     show('merge');
     requestAnimationFrame(frame);
