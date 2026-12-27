@@ -44,7 +44,7 @@ const spotOf = item => ({ ...PLACES.find(({ name }) => name === item.place), ...
 const randomSeed = () => 1 + Math.floor(Math.random() * 2147483645);
 
 // 조아용 합치기. 길이는 모두 통의 너비를 1로 본 값이고, 높이 0이 넘으면 안 되는 줄이다.
-// 차례마다의 반지름. 자동으로 해 보니 아무 데나 놓으면 78번쯤, 앞을 내다보고 놓으면 154번쯤에서 끝나고, 가장 큰 것은 서른 판에 한 번 나왔다.
+// 차례마다의 반지름. 자동으로 해 보니 아무 데나 놓으면 90번쯤, 앞을 내다보고 놓으면 164번쯤에서 끝나고, 가장 큰 것은 열다섯 판에 한 번 나왔다.
 const SIZES = [0.056, 0.071, 0.087, 0.104, 0.121, 0.139, 0.158, 0.179, 0.202, 0.228, 0.258];
 const DEPTH = 1.2;
 const HANG = 0.12; // 열차가 줄 위로 이만큼 높은 데서 내려 준다
@@ -52,10 +52,11 @@ const SMALL = 5; // 열차가 내려 주는 것은 작은 것 다섯 가지
 const TICK = 1 / 60;
 
 const BALLS = CHAIN.map(item => spotOf({ ...ALBUM.find(({ id }) => id === item.id), ...item }));
-const newGame = () => ({ balls: [], score: 0, top: 0, combo: 0, rest: 0, over: false });
+const newGame = () => ({ balls: [], score: 0, top: 0, combo: 0, over: false });
 const drop = (game, level, x) => {
   const ball = { level, x, y: SIZES[level] - HANG, r: SIZES[level], vx: 0, vy: 0, age: 0, high: 0 };
   game.balls.push(ball);
+  game.combo = 0;
   return ball;
 };
 
@@ -64,14 +65,13 @@ function tick(game) {
   const merged = [];
   const h = TICK / 6;
   const { balls } = game;
-  game.rest += TICK;
   for (const ball of balls) {
     ball.age += TICK;
     ball.r = Math.min(SIZES[ball.level], ball.r + 0.9 * TICK); // 합쳐진 것은 조금씩 커져야 옆 것이 튕겨 나가지 않는다
   }
   for (let part = 0; part < 6; part++) {
     for (const ball of balls) {
-      ball.vy += 3.2 * h;
+      ball.vy += 6 * h;
       ball.px = ball.x;
       ball.py = ball.y;
       ball.x += ball.vx * h;
@@ -104,7 +104,7 @@ function tick(game) {
       ball.y = Math.min(DEPTH - ball.r, ball.y);
       const vx = (ball.x - ball.px) / h;
       const vy = (ball.y - ball.py) / h;
-      const slow = Math.min(1 - 0.8 * h, 2.5 / Math.hypot(vx, vy)); // 끼였다가 총알처럼 튀지 않게
+      const slow = Math.min(1 - 0.8 * h, 3.5 / Math.hypot(vx, vy)); // 끼였다가 총알처럼 튀지 않게
       ball.vx = vx * slow;
       ball.vy = vy * slow;
     }
@@ -112,8 +112,7 @@ function tick(game) {
       balls.splice(balls.indexOf(a), 1);
       balls.splice(balls.indexOf(b), 1);
       const level = a.level + 1;
-      game.combo = game.rest < 1 ? game.combo + 1 : 1; // 1초 안에 이어지면 점수가 두 배, 세 배
-      game.rest = 0;
+      game.combo++; // 하나를 놓아 줄줄이 합쳐지면 점수가 두 배, 세 배
       const points = level * (level + 1) / 2 * game.combo;
       game.score += points;
       const event = { a, b, level, points, combo: game.combo, x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 };
@@ -152,17 +151,18 @@ if (typeof document !== 'undefined') {
 
   const show = id => {
     document.querySelectorAll('main > section').forEach(section => { section.hidden = section.id !== id; });
+    $('scene').style.translate = '';
     scrollTo(0, 0);
     $(id).querySelector('[tabindex]').focus({ preventScroll: true });
   };
 
-  const share = async (button, text) => {
+  const share = async (button, text, url = location.href) => {
     try {
-      if (navigator.share) return await navigator.share({ title: document.title, text, url: location.href });
-      await navigator.clipboard.writeText(`${text} ${location.href}`);
+      if (navigator.share) return await navigator.share({ title: document.title, text, url });
+      await navigator.clipboard.writeText(`${text} ${url}`);
       button.textContent = '복사했어용! 붙여 넣어 봐용';
     } catch (error) {
-      if (error.name !== 'AbortError') prompt('아래 주소를 복사해 주세용', location.href);
+      if (error.name !== 'AbortError') prompt('아래 주소를 복사해 주세용', url);
     }
   };
 
@@ -200,7 +200,7 @@ if (typeof document !== 'undefined') {
       day,
       marks: saved.day === day ? saved.marks : [],
       album: (saved.album || []).filter(id => ALBUM.some(friend => friend.id === id)),
-      record: saved.record || 0, // 조아용 합치기에서 가장 높은 점수
+      points: saved.points || 0, // 조아용 합치기에서 가장 높은 점수
       climb: saved.climb || 0, // 계단 오르기에서 가장 높이 오른 계단 수
       quiet: !!saved.quiet,
     };
@@ -407,6 +407,27 @@ if (typeof document !== 'undefined') {
   };
   const move = (element, x, y) => { element.style.translate = `calc(${x * 100}cqw - 50%) calc(${(y + HANG * 2) * 100}cqw - 50%)`; };
 
+  // 도전장: 받은 사람이 열면 보낸 사람의 기록이 목표로 나온다. 기록은 주소에만 담기고 어디에도 모이지 않는다.
+  const challenge = (button, game, record, text) => {
+    button.textContent = '친구에게 도전장 보내기';
+    button.onclick = () => share(button, `${text}\n나를 이겨 봐용!\n`, `${location.origin}${location.pathname}#${game}-${record}`);
+  };
+
+  const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const burst = (parent, left, top, colors) => {
+    if (calm) return;
+    for (let i = 0; i < 14; i++) {
+      const bit = document.createElement('i');
+      bit.className = 'bit';
+      bit.style.cssText = `left: ${left}; top: ${top}; background: ${colors[i % colors.length]}`;
+      parent.append(bit);
+      const turn = Math.PI * 2 * (i + Math.random()) / 14;
+      const far = 12 + Math.random() * 14;
+      bit.animate([{ translate: '0 0' }, { translate: `${Math.cos(turn) * far}cqw ${Math.sin(turn) * far + 8}cqw`, rotate: '1turn', opacity: 0 }], { duration: 650, easing: 'ease-out', fill: 'forwards' });
+      setTimeout(() => bit.remove(), 650);
+    }
+  };
+
   let audio;
   const beep = (pitch, volume, seconds) => {
     if (load().quiet) return;
@@ -425,10 +446,11 @@ if (typeof document !== 'undefined') {
   };
 
   let playing; // 지금 하는 판. 새 판을 열면 앞의 것은 저절로 멎는다.
-  const showMerge = () => {
+  const showMerge = rival => {
     const box = $('box');
     const game = playing = newGame();
-    const { record } = load();
+    const { points: record } = load();
+    let beaten = !rival;
     const elements = new Map();
     const random = () => Math.floor(Math.random() * SMALL);
     let next = random();
@@ -455,13 +477,16 @@ if (typeof document !== 'undefined') {
       elements.set(drop(game, held.level, aim), held.element);
       held = undefined;
       beep(180, 0.08, 0.08);
-      setTimeout(hang, 450);
+      setTimeout(hang, 300);
     };
     const score = () => {
       const state = load();
-      if (game.score > state.record) save({ ...state, record: game.score }); // 도중에 나가도 남게
+      if (game.score > state.points) save({ ...state, points: game.score }); // 도중에 나가도 남게
       $('merge-score').textContent = game.score.toLocaleString();
-      $('merge-best').textContent = `최고 ${Math.max(record, game.score).toLocaleString()}`;
+      $('merge-best').textContent = rival ? `친구 ${rival.toLocaleString()}` : `최고 ${Math.max(record, game.score).toLocaleString()}`;
+      if (beaten || game.score <= rival) return;
+      beaten = true;
+      reveal('친구를 이겼어용!');
     };
     const chain = () => $('chain').replaceChildren(...BALLS.map(({ color }, level) => {
       if (level <= game.top || level === BALLS.length - 1) return ballOf(level);
@@ -479,8 +504,15 @@ if (typeof document !== 'undefined') {
       element.style.left = `${x * 100}%`;
       element.style.top = `${(y + HANG * 2) * 100}cqw`;
       box.append(element);
-      setTimeout(() => element.remove(), 700);
+      setTimeout(() => element.remove(), className === 'reveal' ? 1300 : 700);
       return element;
+    };
+    // 큰 조아용이 처음 나오거나 친구를 이기면 위쪽에 크게 보여 준다
+    const reveal = (text, level) => {
+      box.querySelector('.reveal')?.remove(); // 두 가지가 한꺼번에 나와도 겹치지 않게
+      const card = flash('reveal', 0.5, 0.2, text);
+      if (level !== undefined) card.prepend(ballOf(level));
+      beep(523, 0.16, 0.35);
     };
     const cheer = ({ a, b, ball, level, points, combo, x, y }, fresh) => {
       for (const old of [a, b]) {
@@ -497,8 +529,11 @@ if (typeof document !== 'undefined') {
       flash('points', x, y, combo > 1 ? `${combo}연속! +${points}` : `+${points}`);
       beep(262 * 2 ** ([0, 2, 4, 7, 9][level % 5] / 12 + Math.floor(level / 5) + (combo - 1) / 12), 0.16, 0.22);
       navigator.vibrate?.(Math.min(10 + level * 4, 50));
+      burst(box, `${x * 100}%`, `${(y + HANG * 2) * 100}cqw`, [BALLS[a.level].color, '#fff', 'var(--horn)']);
+      if (level > SMALL && !calm) box.animate([{ translate: '0 0' }, { translate: '5px 3px' }, { translate: '-4px -2px' }, { translate: '0 0' }], 180);
       if (!fresh) return;
       chain();
+      if (level >= SMALL) reveal(BALLS[level].name, level);
       setSky(Math.max(0, level - 2));
       $('merge-who').textContent = level === BALLS.length - 1 ? `드디어 ${BALLS[level].place} 도착! 정말 대단해용!` : `${BALLS[level].name} 추천! ${BALLS[level].place}`;
     };
@@ -509,11 +544,9 @@ if (typeof document !== 'undefined') {
       held = undefined;
       $('merge-name').textContent = left ? '줄을 넘었어용!' : `${BALLS.at(-1).place}까지 갔어용!`;
       $('merge-total').textContent = `${game.score.toLocaleString()}점`;
-      $('merge-left').textContent = [best && '새 기록이에용!', left && `${BALLS.at(-1).place}까지 ${left}단계 남았어용`].filter(Boolean).join(' ');
+      $('merge-left').textContent = [best && '새 기록이에용!', rival ? (beaten ? '친구를 이겼어용!' : `친구를 이기려면 ${(rival - game.score + 1).toLocaleString()}점 더!`) : left && `${BALLS.at(-1).place}까지 ${left}단계 남았어용`].filter(Boolean).join(' ');
       showSpot('merge', `${BALLS[game.top].name} 추천!`, BALLS[game.top]);
-      $('share-merge').textContent = '점수 자랑하기';
-      $('share-merge').onclick = () => share($('share-merge'),
-        `조아용 합치기 ${game.score.toLocaleString()}점!\n${BALLS[game.top].name}까지 만났어용\n`);
+      challenge($('share-merge'), 'merge', game.score, `조아용 합치기 ${game.score.toLocaleString()}점!`);
       // 놓던 손가락이 단추를 잘못 누르지 않게 조금 뒤에 연다
       setTimeout(() => {
         if (playing !== game || $('merge').hidden) return;
@@ -560,10 +593,10 @@ if (typeof document !== 'undefined') {
       else return;
       event.preventDefault();
     };
-    box.querySelectorAll('.ball, .ring, .points').forEach(element => element.remove());
+    box.querySelectorAll('.ball, .ring, .points, .reveal, .bit').forEach(element => element.remove());
     BALLS.forEach(({ id }) => { new Image().src = `img/${id}.png`; }); // 큰 조아용이 처음 나올 때 비어 보이지 않게
     $('merge-end').hidden = true;
-    showSpot('merge', '같은 조아용 둘이 닿으면 커져용. 빨간 줄을 넘으면 끝나용!');
+    showSpot('merge', rival ? `친구 점수는 ${rival.toLocaleString()}점! 같은 조아용 둘을 붙여 이겨 봐용.` : '같은 조아용 둘이 닿으면 커져용. 빨간 줄을 넘으면 끝나용!');
     setSky(0);
     score();
     chain();
@@ -574,12 +607,24 @@ if (typeof document !== 'undefined') {
 
   // 조아용 계단 오르기: 두 단추 모두 한 칸을 오른다. 하나는 가던 쪽으로, 하나는 방향을 바꿔서.
   let climbing; // 지금 하는 판
-  const showStairs = () => {
+  // 발바닥이 계단에 닿게 세운 조아용. 키는 모두 18.5cqw
+  const standing = ({ id, feet: [x, bottom, tall] }) => {
+    const image = new Image();
+    const scale = 18.5 / tall;
+    image.src = `img/${id}.png`;
+    image.alt = '';
+    image.draggable = false;
+    image.className = 'standing';
+    image.style.cssText = `width: ${830 * scale}cqw; margin-left: ${-x * scale}cqw; margin-bottom: ${(bottom - 552) * scale}cqw`;
+    return image;
+  };
+  const showStairs = rival => {
     const world = $('world');
     const game = climbing = {};
     const { climb } = load();
-    const spots = CLIMB.map(name => PLACES.find(place => place.name === name));
+    const spots = CLIMB.map(spotOf);
     const path = [0]; // 계단마다의 가로 자리
+    const stairs = [];
     let n = 0;
     let way = 1;
     let run = 0;
@@ -599,7 +644,7 @@ if (typeof document !== 'undefined') {
         path.push(path[i - 1] + way);
         lay(i);
       }
-      while (world.children.length > 22) world.firstChild.remove();
+      while (world.children.length > 27) world.firstChild.remove();
     };
     const lay = i => {
       const stair = document.createElement('div');
@@ -607,9 +652,28 @@ if (typeof document !== 'undefined') {
       stair.style.background = i && i % FLOOR === 0 ? 'var(--horn)' : `hsl(${190 + Math.floor(i / FLOOR) * 50} 75% 82%)`; // 층마다 다른 색
       stair.style.left = `${path[i] * 12}cqw`;
       stair.style.bottom = `${i * 10.5}cqw`;
+      if (i && i === rival) stair.textContent = '친구';
+      else if (i && i === climb) stair.textContent = '최고';
+      if (i && i % FLOOR === 0) stair.append(standing(spots[(i / FLOOR - 1) % spots.length]));
+      stairs[i] = stair;
       world.append(stair);
+      if (i < 12 || i % 6) return;
+      const cloud = document.createElement('div');
+      cloud.className = 'cloud';
+      cloud.style.left = `${path[i] * 12 + (Math.random() - 0.5) * 90}cqw`;
+      cloud.style.bottom = `${i * 10.5}cqw`;
+      world.append(cloud);
     };
-    const look = (x, y) => { world.style.translate = `${-x * 12}cqw ${y * 10.5}cqw`; };
+    const look = (x, y) => {
+      world.style.translate = `${-x * 12}cqw ${y * 10.5}cqw`;
+      $('scene').style.translate = `0 ${Math.min(y * 0.7, 75)}dvh`; // 오를수록 마을이 아래로 멀어진다
+    };
+    const shout = text => {
+      $('banner').textContent = text;
+      $('banner').animate([{ opacity: 0, scale: 0.6 }, { opacity: 1, scale: 1, offset: 0.12 }, { opacity: 1, offset: 0.8 }, { opacity: 0 }], { duration: 1800, fill: 'forwards' });
+      beep(523, 0.16, 0.3);
+      navigator.vibrate?.(40);
+    };
     const face = () => {
       $('facing').textContent = facing > 0 ? '↗' : '↖';
     };
@@ -634,22 +698,26 @@ if (typeof document !== 'undefined') {
         look(path[n] + facing, n + 0.6);
         return finish(true);
       }
+      stairs[n].classList.add('gone'); // 지난 계단은 무너진다
       n++;
       power = Math.min(POWER, power + 1);
       build();
       look(path[n], n);
       count();
       $('hero').animate([{ translate: '0 0' }, { translate: '0 -5cqw' }, { translate: '0 0' }], 110);
+      $('stairs-count').animate([{ scale: 1.2 }, { scale: 1 }], 120);
       if (n % FLOOR) {
+        if (rival && n === rival + 1) return shout('친구를 이겼어용!');
+        if (climb && n === climb + 1) return shout('새 기록이에용!');
         beep((turn ? 294 : 262) * 2 ** ([0, 2, 4, 7, 9][n % 5] / 12), 0.08, 0.07);
         navigator.vibrate?.(6);
         return;
       }
-      $('banner').textContent = `${spots[(n / FLOOR - 1) % spots.length].name} 도착!`;
-      $('banner').animate([{ opacity: 0, scale: 0.6 }, { opacity: 1, scale: 1, offset: 0.12 }, { opacity: 1, offset: 0.8 }, { opacity: 0 }], { duration: 1800, fill: 'forwards' });
+      // 기다리던 조아용이 이어서 오른다
+      $('hero').querySelector('.standing').replaceWith(stairs[n].querySelector('.standing'));
+      shout(`${spots[(n / FLOOR - 1) % spots.length].place} 도착!`);
+      burst($('field'), '50%', '60%', ['var(--horn)', '#fff', '#ff7fae', '#3fb4e5']);
       setSky(Math.min(n / FLOOR, SKY.length - 1));
-      beep(523, 0.16, 0.3);
-      navigator.vibrate?.(40);
     };
     const frame = time => {
       if (climbing !== game || state !== 'run' || $('stairs').hidden) return;
@@ -670,15 +738,14 @@ if (typeof document !== 'undefined') {
       const ahead = spots[floor % spots.length];
       $('stairs-name').textContent = fell ? '앗, 헛디뎠어용!' : '힘이 다 빠졌어용!';
       $('stairs-total').textContent = `${n}계단`;
-      showSpot('stairs', `${n > climb ? '새 기록이에용! ' : ''}${ahead.name}까지 ${FLOOR - n % FLOOR}계단!`,
-        floor ? { ...spots[(floor - 1) % spots.length], place: spots[(floor - 1) % spots.length].name } : undefined);
-      $('share-stairs').textContent = '기록 자랑하기';
-      $('share-stairs').onclick = () => share($('share-stairs'),
-        `조아용 계단 오르기 ${n}계단!\n${floor ? `${spots[(floor - 1) % spots.length].name}까지 올랐어용\n` : ''}`);
+      const goal = !rival ? `${ahead.place}까지 ${FLOOR - n % FLOOR}계단!` : n > rival ? '친구를 이겼어용!' : `친구를 이기려면 ${rival - n + 1}계단 더!`;
+      showSpot('stairs', `${n > climb ? '새 기록이에용! ' : ''}${goal}`, floor ? spots[(floor - 1) % spots.length] : undefined);
+      challenge($('share-stairs'), 'stairs', n, `조아용 계단 오르기 ${n}계단!`);
       // 빠르게 누르던 손가락이 단추를 잘못 누르지 않게 조금 뒤에 연다
       setTimeout(() => {
         if (climbing !== game || $('stairs').hidden) return;
         $('stairs').classList.remove('playing');
+        $('scene').style.translate = ''; // 아래 글씨가 마을 그림과 겹치지 않게
         $('stairs-end').hidden = false;
         $('again-stairs').focus({ preventScroll: true });
       }, 800);
@@ -699,9 +766,11 @@ if (typeof document !== 'undefined') {
     };
     $('stairs').classList.remove('playing');
     $('stairs-end').hidden = true;
-    $('stairs-best').textContent = `최고 ${climb}`;
+    $('stairs-best').textContent = rival ? `친구 ${rival}` : `최고 ${climb}`;
+    $('hero').querySelector('.standing')?.remove();
+    $('hero').prepend(standing(STARTER));
     $('hero').getAnimations().concat($('banner').getAnimations()).forEach(animation => animation.cancel());
-    $('banner').textContent = '두 단추 모두 한 칸씩 올라가용.\n계단을 보고 빠르게 눌러용!';
+    $('banner').textContent = rival ? `친구가 ${rival}계단을 올랐어용.\n이길 수 있어용?` : '두 단추 모두 한 칸씩 올라가용.\n계단을 보고 빠르게 눌러용!';
     world.replaceChildren();
     lay(0);
     build();
@@ -746,8 +815,8 @@ if (typeof document !== 'undefined') {
     if (hash === 'more') return showMore();
     if (hash === 'album') return showAlbum();
     if (hash === 'match') return showMatch();
-    if (hash === 'merge') return showMerge();
-    if (hash === 'stairs') return showStairs();
+    const [, game, rival] = /^(merge|stairs)(?:-(\d{1,6}))?$/.exec(hash) || [];
+    if (game) return (game === 'merge' ? showMerge : showStairs)(Number(rival) || 0);
     if (QUESTIONS[hash - 1] && answers.length >= hash - 1) return showQuestion(hash - 1);
     setSky(1);
     show('start');
@@ -770,8 +839,8 @@ if (typeof document !== 'undefined') {
   }));
   $('next').onclick = route;
   $('again').onclick = showMatch;
-  $('again-merge').onclick = showMerge;
-  $('again-stairs').onclick = showStairs;
+  $('again-merge').onclick = route;
+  $('again-stairs').onclick = route;
   document.querySelectorAll('.sound').forEach(button => {
     button.onclick = () => {
       const state = load();

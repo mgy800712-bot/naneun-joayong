@@ -19,6 +19,7 @@
 }
 * { box-sizing: border-box; margin: 0; }
 [hidden] { display: none !important; }
+html { overflow-x: clip; } /* 계단이 옆으로 뻗어도 휴대전화 화면이 넓어지지 않게 */
 body {
   min-height: 100dvh; overflow-x: clip; color: var(--ink); word-break: keep-all; line-height: 1.55;
   font: 400 18px/1.55 'Apple SD Gothic Neo', 'Malgun Gothic', sans-serif;
@@ -28,15 +29,17 @@ body.dusk { background-color: #dc8f75; }
 body.night { background-color: #6a5667; }
 
 /* 풍경 세 장(낮·노을·밤)을 겹쳐 두고 위의 것만 서서히 보인다. 바닥이 단추 뒤까지 오게 조금 올리고, 그 아래는 바닥색으로 잇는다 */
-#scene { position: fixed; z-index: -1; inset: -8% 0 8%; mask-image: linear-gradient(#000 86%, transparent); }
-#scene div { position: absolute; inset: 0; background: center bottom / cover; opacity: 0; transition: opacity .9s; }
-#scene .day { background-image: url(bg/day-tall.webp); opacity: 1; }
-#scene .dusk { background-image: url(bg/dusk-tall.webp); }
-#scene .night { background-image: url(bg/night-tall.webp); }
+/* 그림 위로 하늘을 한 장 더 이어 둔다. 계단 오르기에서 풍경이 내려가도 비지 않게 */
+#scene { position: fixed; z-index: -1; inset: -108% 0 8%; mask-image: linear-gradient(#000 93%, transparent); transition: translate .3s; }
+#scene div { position: absolute; inset: 0; background: var(--sky); opacity: 0; transition: opacity .9s; }
+#scene div::after { content: ''; position: absolute; inset: 50% 0 0; background: linear-gradient(var(--sky), transparent 12%), var(--picture) center bottom / cover; }
+#scene .day { --sky: #cfe8f1; --picture: url(bg/day-tall.webp); opacity: 1; }
+#scene .dusk { --sky: #fed2be; --picture: url(bg/dusk-tall.webp); }
+#scene .night { --sky: #242d65; --picture: url(bg/night-tall.webp); }
 @media (min-aspect-ratio: 1) {
-  #scene .day { background-image: url(bg/day-wide.webp); }
-  #scene .dusk { background-image: url(bg/dusk-wide.webp); }
-  #scene .night { background-image: url(bg/night-wide.webp); }
+  #scene .day { --picture: url(bg/day-wide.webp); }
+  #scene .dusk { --picture: url(bg/dusk-wide.webp); }
+  #scene .night { --picture: url(bg/night-wide.webp); }
 }
 body.dusk #scene .dusk, body.night #scene .night { opacity: 1; }
 main { max-width: 480px; margin: auto; }
@@ -161,6 +164,9 @@ body.night :is(#match, #merge, #stairs) :is(header, .credit, .ground, #stairs-co
 @keyframes ring { from { scale: .6; } to { scale: 1.5; opacity: 0; } }
 .points { position: absolute; z-index: 1; translate: -50% -50%; font: 400 24px/1 Jua, sans-serif; white-space: nowrap; color: var(--ink); -webkit-text-stroke: 5px #fff; paint-order: stroke fill; animation: points .7s ease-out both; pointer-events: none; }
 @keyframes points { to { translate: -50% -220%; opacity: 0; } }
+.reveal { position: absolute; z-index: 2; translate: -50% 0; display: grid; justify-items: center; gap: 6px; font: 400 26px/1.2 Jua, sans-serif; white-space: nowrap; color: var(--ink); -webkit-text-stroke: 6px #fff; paint-order: stroke fill; pointer-events: none; animation: reveal 1.3s both; }
+#box .reveal .ball { position: relative; width: 44cqw; -webkit-text-stroke: 0; }
+@keyframes reveal { 0% { scale: 0; } 15% { scale: 1.12; } 22%, 80% { scale: 1; opacity: 1; } 100% { scale: 1; opacity: 0; } }
 #chain { display: grid; grid-template-columns: repeat(11, 1fr); gap: 3px; margin: 12px 0 10px; }
 #chain .ball { display: grid; place-items: center; font: 400 14px/1 Jua, sans-serif; }
 #merge .ground { margin: 0; padding: 0 0 12px; }
@@ -180,11 +186,15 @@ section > .end { width: min(300px, 86%); }
 #bar { height: 16px; border: 3px solid var(--ink); border-radius: 99px; background: var(--paper); overflow: hidden; }
 #gauge { height: 100%; background: var(--hill-deep); transform-origin: left; }
 #gauge.low { background: #e0483e; }
-#field { container-type: inline-size; position: relative; flex: 1; margin: 0 -10px; overflow: clip; touch-action: none; user-select: none; -webkit-user-select: none; }
+#field { container-type: inline-size; position: relative; flex: 1; margin: 0 -10px; overflow-y: clip; touch-action: none; user-select: none; -webkit-user-select: none; }
 #world { position: absolute; left: 50%; bottom: 30%; transition: translate .09s linear; }
-.stair { position: absolute; width: 13cqw; height: 4cqw; translate: -50% 100%; border: 3px solid var(--ink); border-radius: 8px; }
+.stair { position: absolute; width: 13cqw; height: 4cqw; translate: -50% 100%; border: 3px solid var(--ink); border-radius: 8px; font: 400 3cqw/1 Jua, sans-serif; display: grid; place-content: center; }
+.stair.gone { translate: -50% 45cqw; opacity: 0; transition: translate .5s ease-in, opacity .5s; }
+.standing { position: absolute; left: 50%; bottom: calc(100% + 1px); max-width: none; pointer-events: none; }
+.cloud { position: absolute; z-index: -1; width: 24cqw; height: 7cqw; border-radius: 99px; background: rgb(255 255 255 / .6); }
+.cloud::before { content: ''; position: absolute; left: 24%; bottom: 40%; width: 42%; aspect-ratio: 1; border-radius: 50%; background: inherit; clip-path: inset(0 0 28%); }
+.bit { position: absolute; z-index: 1; width: 10px; height: 10px; border-radius: 3px; pointer-events: none; }
 #hero { position: absolute; left: 50%; bottom: 30%; width: 0; height: 0; }
-#hero img { position: absolute; bottom: -1.2cqw; left: -16.3cqw; width: 32cqw; max-width: none; pointer-events: none; }
 #facing {
   position: absolute; left: 0; top: 6cqw; translate: -50% 0; width: 36px; height: 36px; border-radius: 50%;
   display: grid; place-content: center; background: var(--horn); border: 3px solid var(--ink); font: 700 20px/1 sans-serif;
@@ -204,7 +214,7 @@ section > .end { width: min(300px, 86%); }
 
 .credit { margin-top: 12px; font-size: 13px; text-align: center; }
 
-@media (prefers-reduced-motion: reduce) { :root, body, #scene div, #ask .words, #cards button::before, #world { transition: none; } .ring, .points, .danger #well { animation: none; } }
+@media (prefers-reduced-motion: reduce) { :root, body, #scene div, #ask .words, #cards button::before, #world, #scene, .stair.gone { transition: none; } .ring, .points, .reveal, .danger #well { animation: none; } }
 </style>
 </head>
 <body>
@@ -371,7 +381,7 @@ section > .end { width: min(300px, 86%); }
     <div id="field">
       <p id="stairs-count"></p>
       <div id="world" aria-hidden="true"></div>
-      <div id="hero"><img src="img/sinna.png" alt="" draggable="false"><span id="facing" aria-hidden="true"></span></div>
+      <div id="hero"><span id="facing" aria-hidden="true"></span></div>
       <p id="banner" aria-live="polite"></p>
     </div>
     <div id="pads">
@@ -408,7 +418,7 @@ section > .end { width: min(300px, 86%); }
     </div>
   </section>
 </main>
-<script src="content.js?v=7584c99a"></script>
-<script src="quiz.js?v=9a0d9f76"></script>
+<script src="content.js?v=f1e905a3"></script>
+<script src="quiz.js?v=24115360"></script>
 </body>
 </html>

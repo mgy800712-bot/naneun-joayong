@@ -54,7 +54,7 @@ BALLS.forEach(({ id, name, place, link, hint }, i) => {
   drops.sort((a, b) => a - b);
   assert(drops[4] >= 55 && drops[4] <= 105, `아무렇게나 놓을 때 끝나는 때가 55~105번을 벗어났어용: ${drops}`);
 }
-for (const name of CLIMB) assert(PLACES.some(place => place.name === name), `계단 오르기 장소가 장소 맞히기에 없어용: ${name}`);
+for (const { place, id } of CLIMB) assert(PLACES.some(({ name }) => name === place) && ALBUM.some(friend => friend.id === id), `계단 오르기 장소나 조아용이 없어용: ${place}`);
 assert(!turnsAt(3, 3, 0) && turnsAt(4, 1, 0) && turnsAt(4, 6, 0.99), '처음 세 칸은 곧고, 같은 쪽은 여섯 칸까지여야 해용');
 {
   // 1초에 speed 칸씩 틀리지 않고 누르는 사람이 힘이 빠져 끝나는 계단

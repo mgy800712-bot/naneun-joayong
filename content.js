@@ -227,6 +227,23 @@ const CHAIN = [
   { id: 'noripark', color: '#ff7fae', fit: [391, 280, 265] },
 ];
 
-// 「조아용 계단 오르기」에서 20계단마다 지나는 곳. 이름은 장소 맞히기에 있는 그대로 쓴다. 물가에서 시작해 산으로 올라간다.
-const CLIMB = ['기흥호수공원', '동백호수공원', '백남준아트센터', '한국민속촌', '용인농촌테마파크', '에버랜드', '용인자연휴양림',
-  '처인성', '용인할미산성', '조비산', '부아산', '구봉산', '석성산', '노고봉', '광교산'];
+// 「조아용 계단 오르기」에서 20계단마다 지나는 곳과, 거기서 기다리다 이어서 오르는 조아용. 물가에서 시작해 산으로 올라간다.
+// place 는 장소 맞히기에 있는 이름 그대로. feet 는 그림 830×552 안에서 발의 가로 자리, 발바닥 높이, 머리부터 발까지의 키.
+const STARTER = { id: 'sinna', feet: [440, 521, 483] };
+const CLIMB = [
+  { place: '기흥호수공원', id: 'tteona', feet: [441, 533, 513] },
+  { place: '동백호수공원', id: 'kkot', feet: [410, 536, 520] },
+  { place: '백남준아트센터', id: 'chaek', feet: [416, 536, 520] },
+  { place: '한국민속촌', id: 'minsokchon', feet: [413, 534, 515] },
+  { place: '용인농촌테마파크', id: 'nongchon', feet: [424, 546, 543] },
+  { place: '에버랜드', id: 'noripark', feet: [378, 533, 512] },
+  { place: '용인자연휴양림', id: 'baegoksu', feet: [419, 535, 518] },
+  { place: '처인성', id: 'annyeong', feet: [400, 534, 482] },
+  { place: '용인할미산성', id: 'haebaragi', feet: [431, 529, 506] },
+  { place: '조비산', id: 'nongsanmul', feet: [441, 534, 516] },
+  { place: '부아산', id: 'cheongnyeon', feet: [419, 523, 494] },
+  { place: '구봉산', id: 'rudolph', feet: [417, 534, 516] },
+  { place: '석성산', id: 'heart', feet: [407, 535, 516] },
+  { place: '노고봉', id: 'nunsaram', feet: [415, 535, 518] },
+  { place: '광교산', id: 'santa', feet: [493, 532, 512] },
+];
