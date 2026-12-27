@@ -154,6 +154,7 @@ if (typeof document !== 'undefined') {
   const show = id => {
     document.querySelectorAll('main > section').forEach(section => { section.hidden = section.id !== id; });
     $('scene').classList.toggle('park', id === 'merge');
+    $('scene').classList.toggle('village', id === 'match');
     scrollTo(0, 0);
     $(id).querySelector('[tabindex]').focus({ preventScroll: true });
   };
@@ -371,9 +372,13 @@ if (typeof document !== 'undefined') {
         if (open.length < 2) return;
         tries++;
         if (open[0].dataset.id === open[1].dataset.id) {
-          open.forEach(({ classList }) => classList.add('found'));
+          open.forEach(pair => {
+            pair.classList.add('found');
+            burst($('cards'), `${pair.offsetLeft + pair.offsetWidth / 2}px`, `${pair.offsetTop + pair.offsetHeight / 2}px`, ['var(--coin)', 'var(--plum)']);
+          });
           open = [];
-          setSky(++found);
+          found++;
+          setSky(found > 5 ? SKY.length - 1 : found > 2 ? 5 : 0); // 다 찾으면 단추에 마을이 가려지니 밤을 미리 보여 준다
           tell(friend);
         } else {
           closing = setTimeout(close, 900);
@@ -383,6 +388,7 @@ if (typeof document !== 'undefined') {
       };
       return card;
     }));
+    preload('coin', 'plum');
     setSky(0);
     count();
     $('match-name').textContent = '조아용 짝 맞추기';
@@ -416,6 +422,8 @@ if (typeof document !== 'undefined') {
   };
 
   const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  // 터지는 꾸밈이 처음부터 보이게 미리 받는다
+  const preload = (...names) => names.forEach(name => { new Image().src = `bg/${name}.webp`; });
   const burst = (parent, left, top, colors) => {
     if (calm) return;
     for (let i = 0; i < 14; i++) {
@@ -598,6 +606,7 @@ if (typeof document !== 'undefined') {
     };
     box.querySelectorAll('.ball, .ring, .points, .reveal, .bit').forEach(element => element.remove());
     BALLS.forEach(({ id }) => { new Image().src = `img/${id}.png`; }); // 큰 조아용이 처음 나올 때 비어 보이지 않게
+    preload('star', 'candy');
     $('merge-end').hidden = true;
     showSpot('merge', rival ? `친구 점수는 ${rival.toLocaleString()}점! 같은 조아용 둘을 붙여 이겨 봐용.` : '같은 조아용 둘이 닿으면 커져용. 빨간 줄을 넘으면 끝나용!');
     setSky(0);

@@ -50,6 +50,10 @@ body.dusk #scene .dusk, body.night #scene .night { opacity: 1; }
 #scene.park .day { --sky: #c1e2ee; --picture: url(bg/park-day.webp); }
 #scene.park .dusk { --sky: #f6c4b6; --picture: url(bg/park-dusk.webp); }
 #scene.park .night { --sky: #1f285b; --picture: url(bg/park-night.webp); }
+/* 짝 맞추기를 열면 옛 마을로 바뀐다 */
+#scene.village .day { --sky: #b7dbec; --picture: url(bg/village-day.webp); }
+#scene.village .dusk { --sky: #f7c4b2; --picture: url(bg/village-dusk.webp); }
+#scene.village .night { --sky: #1f2857; --picture: url(bg/village-night.webp); }
 /* 계단 오르기의 네 계절. 위 계절이 서서히 덮이도록 지난 계절은 밑에 그대로 둔다 */
 #scene.climb .spring { --sky: #c2e2ed; --picture: url(stairs/spring.webp); }
 #scene.climb .autumn { --sky: #aad6ec; --picture: url(stairs/autumn.webp); }
@@ -58,7 +62,7 @@ body.dusk #scene .dusk, body.night #scene .night { opacity: 1; }
 body:is(.spring, .autumn, .maple, .snow) #scene .spring, body:is(.autumn, .maple, .snow) #scene .autumn, body:is(.maple, .snow) #scene .maple, body.snow #scene .snow { opacity: 1; }
 /* 넓은 화면에서는 휴대전화 모양 칸 안에서 논다 */
 @media (min-aspect-ratio: 1) {
-  body:is(.spring, .autumn, .maple, .snow) #scene, #scene.park { inset: -108% calc(50% - 240px) 0; mask-image: none; }
+  body:is(.spring, .autumn, .maple, .snow) #scene, #scene:is(.park, .village) { inset: -108% calc(50% - 240px) 0; mask-image: none; }
   #field { overflow: clip; }
 }
 main { max-width: 480px; margin: auto; }
@@ -140,13 +144,14 @@ body.night :is(#ask .words, #previous) { color: var(--paper); }
 #match .ground { padding-top: 0; }
 #match .sheet { display: grid; align-content: center; min-height: 130px; padding-block: 12px; }
 body:is(.night, .snow) :is(#match, #merge, #stairs) :is(header, .credit, .ground, #stairs-count) { color: var(--paper); }
-#cards { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; width: min(100% - 28px, 48dvh); margin: 14px auto; }
-#cards button { position: relative; display: grid; place-items: center; aspect-ratio: 1; padding: 0; border-radius: 16px; }
+#cards {
+  --coin: url(bg/coin.webp) center / contain no-repeat; --plum: url(bg/plum.webp) center / contain no-repeat;
+  container-type: inline-size; position: relative; display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; width: min(100% - 28px, 48dvh); margin: 14px auto; }
+#cards button { position: relative; display: grid; place-items: center; aspect-ratio: 1; padding: 0; border-radius: 8%; background: url(bg/card-front.webp) center / 100% 100% no-repeat; }
 #cards img { width: 125%; }
 /* 조아용 그림은 그대로 두고, 위에 덮은 뚜껑만 돌아가며 열린다 */
 #cards button::before {
-  content: '용'; position: absolute; inset: 0; z-index: 1; display: grid; place-content: center; border-radius: inherit;
-  background: var(--hill-deep); color: var(--horn); font-size: 32px; transition: rotate .2s;
+  content: ''; position: absolute; inset: 0; z-index: 1; background: url(bg/card-back.webp) center / 100% 100% no-repeat; transition: rotate .2s;
 }
 #cards .open::before { rotate: y 90deg; }
 #cards .found { box-shadow: 0 0 0 3px var(--horn); }
@@ -191,7 +196,7 @@ body.night #box::before { background: var(--paper); }
 @keyframes points { to { translate: -50% -220%; opacity: 0; } }
 .reveal { position: absolute; z-index: 2; translate: -50% 0; display: grid; justify-items: center; gap: 6px; font: 400 26px/1.2 Jua, sans-serif; white-space: nowrap; color: var(--ink); -webkit-text-stroke: 6px #fff; paint-order: stroke fill; pointer-events: none; animation: reveal 1.3s both; }
 #box .reveal .ball { position: relative; width: 44cqw; -webkit-text-stroke: 0; }
-#box .bit { width: 6cqw; height: 6cqw; margin: -3cqw; }
+:is(#box, #cards) .bit { width: 6cqw; height: 6cqw; margin: -3cqw; }
 .crown { display: block; width: 84px; margin: 0 auto 8px; }
 @keyframes reveal { 0% { scale: 0; } 15% { scale: 1.12; } 22%, 80% { scale: 1; opacity: 1; } 100% { scale: 1; opacity: 0; } }
 #chain { display: grid; grid-template-columns: repeat(11, 1fr); gap: 3px; margin: 28px 0 10px; }
@@ -358,7 +363,7 @@ body.snow #stairs-count { -webkit-text-stroke-color: #1d285e; }
           <a class="button" href="#">처음으로</a>
         </div>
       </div>
-      <p class="credit">조아용 그림: 용인특례시 (공공누리 제4유형)<br>배경 그림: AI(Gemini)로 제작</p>
+      <p class="credit">조아용 그림: 용인특례시 (공공누리 제4유형)<br>배경·카드 그림: AI(Gemini)로 제작</p>
     </div>
   </section>
 
@@ -441,6 +446,6 @@ body.snow #stairs-count { -webkit-text-stroke-color: #1d285e; }
   </section>
 </main>
 <script src="content.js?v=09555177"></script>
-<script src="quiz.js?v=60afb6b6"></script>
+<script src="quiz.js?v=1f4b54de"></script>
 </body>
 </html>
