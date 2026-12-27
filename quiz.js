@@ -48,7 +48,8 @@ const randomSeed = () => 1 + Math.floor(Math.random() * 2147483645);
 const SIZES = [0.056, 0.071, 0.087, 0.104, 0.121, 0.139, 0.158, 0.179, 0.202, 0.228, 0.258];
 const DEPTH = 1.2;
 const HANG = 0.12; // 열차가 줄 위로 이만큼 높은 데서 내려 준다
-const SMALL = 5; // 열차가 내려 주는 것은 작은 것 다섯 가지
+const SMALL = 5; // 열차가 내려 주는 것은 작은 것 다섯 가지. 그보다 커지면 놀이공원에 노을이 진다
+const NIGHT = 8; // 이만큼 커지면 밤이 되어 불이 켜진다
 const TICK = 1 / 60;
 
 const BALLS = CHAIN.map(item => spotOf({ ...ALBUM.find(({ id }) => id === item.id), ...item }));
@@ -152,6 +153,7 @@ if (typeof document !== 'undefined') {
 
   const show = id => {
     document.querySelectorAll('main > section').forEach(section => { section.hidden = section.id !== id; });
+    $('scene').classList.toggle('park', id === 'merge');
     scrollTo(0, 0);
     $(id).querySelector('[tabindex]').focus({ preventScroll: true });
   };
@@ -526,15 +528,15 @@ if (typeof document !== 'undefined') {
       }
       const ring = flash('ring', x, y);
       ring.style.setProperty('--size', `${SIZES[a.level] * 260}cqw`);
-      flash('points', x, y, combo > 1 ? `${combo}연속! +${points}` : `+${points}`);
+      flash('points', Math.min(0.8, Math.max(0.2, x)), y, combo > 1 ? `${combo}연속! +${points}` : `+${points}`);
       beep(262 * 2 ** ([0, 2, 4, 7, 9][level % 5] / 12 + Math.floor(level / 5) + (combo - 1) / 12), 0.16, 0.22);
       navigator.vibrate?.(Math.min(10 + level * 4, 50));
-      burst(box, `${x * 100}%`, `${(y + HANG * 2) * 100}cqw`, [BALLS[a.level].color, '#fff', 'var(--horn)']);
+      burst(box, `${x * 100}%`, `${(y + HANG * 2) * 100}cqw`, ['var(--star)', 'var(--candy)']);
       if (level > SMALL && !calm) box.animate([{ translate: '0 0' }, { translate: '5px 3px' }, { translate: '-4px -2px' }, { translate: '0 0' }], 180);
       if (!fresh) return;
       chain();
       if (level >= SMALL) reveal(BALLS[level].name, level);
-      setSky(Math.max(0, level - 2));
+      setSky(level >= NIGHT ? SKY.length - 1 : level >= SMALL ? 5 : 0);
       $('merge-who').textContent = level === BALLS.length - 1 ? `드디어 ${BALLS[level].place} 도착! 정말 대단해용!` : `${BALLS[level].name} 추천! ${BALLS[level].place}`;
     };
     const finish = () => {
@@ -542,6 +544,7 @@ if (typeof document !== 'undefined') {
       const best = game.score > record;
       held?.element.remove();
       held = undefined;
+      $('merge-crown').hidden = left && !best;
       $('merge-name').textContent = left ? '줄을 넘었어용!' : `${BALLS.at(-1).place}까지 갔어용!`;
       $('merge-total').textContent = `${game.score.toLocaleString()}점`;
       $('merge-left').textContent = [best && '새 기록이에용!', rival ? (beaten ? '친구를 이겼어용!' : `친구를 이기려면 ${(rival - game.score + 1).toLocaleString()}점 더!`) : left && `${BALLS.at(-1).place}까지 ${left}단계 남았어용`].filter(Boolean).join(' ');

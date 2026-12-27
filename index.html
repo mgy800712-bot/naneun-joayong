@@ -46,15 +46,19 @@ body.snow { background-color: #7d88be; }
   #scene .night { --picture: url(bg/night-wide.webp); }
 }
 body.dusk #scene .dusk, body.night #scene .night { opacity: 1; }
+/* 조아용 합치기를 열면 놀이공원으로 바뀐다 */
+#scene.park .day { --sky: #c1e2ee; --picture: url(bg/park-day.webp); }
+#scene.park .dusk { --sky: #f6c4b6; --picture: url(bg/park-dusk.webp); }
+#scene.park .night { --sky: #1f285b; --picture: url(bg/park-night.webp); }
 /* 계단 오르기의 네 계절. 위 계절이 서서히 덮이도록 지난 계절은 밑에 그대로 둔다 */
 #scene.climb .spring { --sky: #c2e2ed; --picture: url(stairs/spring.webp); }
 #scene.climb .autumn { --sky: #aad6ec; --picture: url(stairs/autumn.webp); }
 #scene.climb .maple { --sky: #fdc4b0; --picture: url(stairs/maple.webp); }
 #scene.climb .snow { --sky: #1d285e; --picture: url(stairs/snow.webp); }
 body:is(.spring, .autumn, .maple, .snow) #scene .spring, body:is(.autumn, .maple, .snow) #scene .autumn, body:is(.maple, .snow) #scene .maple, body.snow #scene .snow { opacity: 1; }
-/* 넓은 화면에서는 휴대전화 모양 칸 안에서 오른다 */
+/* 넓은 화면에서는 휴대전화 모양 칸 안에서 논다 */
 @media (min-aspect-ratio: 1) {
-  body:is(.spring, .autumn, .maple, .snow) #scene { inset: -108% calc(50% - 240px) 0; mask-image: none; }
+  body:is(.spring, .autumn, .maple, .snow) #scene, #scene.park { inset: -108% calc(50% - 240px) 0; mask-image: none; }
   #field { overflow: clip; }
 }
 main { max-width: 480px; margin: auto; }
@@ -109,7 +113,7 @@ body.night :is(#ask .words, #previous) { color: var(--paper); }
 .say::after { content: ''; position: absolute; left: 50%; bottom: -9px; translate: -50% 0; border: 10px solid transparent; border-top-color: var(--paper); border-bottom: 0; }
 .picture { display: block; width: 100%; aspect-ratio: 830 / 552; margin: 8px 0 -40px; position: relative; z-index: 1; }
 :is(#result, #found) .ground { margin-top: 0; flex: 1; }
-.sheet { padding: 22px 20px; border-radius: 22px; background: var(--paper); }
+.sheet { padding: 22px 20px; border-radius: 22px; background: var(--paper); color: var(--ink); }
 .place { display: flex; justify-content: space-between; align-items: center; margin-top: 4px; font-size: 25px; gap: 10px; color: var(--ink); text-decoration: none; }
 .place::after { content: '알아보기'; flex: none; padding: 5px 12px; border-radius: 99px; background: var(--horn); font-size: 15px; }
 .sheet h3 { margin-top: 18px; font-size: 15px; color: var(--hill-deep); }
@@ -148,7 +152,7 @@ body:is(.night, .snow) :is(#match, #merge, #stairs) :is(header, .credit, .ground
 #cards .found { box-shadow: 0 0 0 3px var(--horn); }
 
 /* 조아용 합치기. 길이는 모두 통 너비에 견준 값(cqw)이라 화면이 작아도 규칙이 같다. 24와 120은 quiz.js 의 HANG 두 배와 DEPTH */
-#merge { --wide: min(100% - 20px, (100dvh - 176px) / 1.44); align-items: center; }
+#merge { --wide: min(100% - 36px, (100dvh - 192px) / 1.44); align-items: center; }
 #merge > * { width: var(--wide); }
 :is(#merge, #stairs) header { display: grid; align-items: center; gap: 8px; }
 #merge header { grid-template-columns: 1fr auto 1fr auto; height: 62px; }
@@ -163,15 +167,21 @@ body:is(.night, .snow) :is(#match, #merge, #stairs) :is(header, .credit, .ground
 #box {
   container-type: inline-size; position: relative; flex: none; aspect-ratio: 1 / 1.44; cursor: pointer;
   touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none;
+  --star: url(bg/star.webp) center / contain no-repeat; --candy: url(bg/candy.webp) center / contain no-repeat;
 }
-#well { position: absolute; inset: 24cqw 0 0; border: 4px solid var(--ink); border-top: 3px dashed #e0483e; border-radius: 0 0 18px 18px; margin: 0 -4px -4px; background: rgb(255 253 244 / .62); }
+#well { position: absolute; inset: 24cqw 0 0; border-top: 3px dashed #e0483e; background: rgb(255 253 244 / .62); }
+#well::before { /* 통의 틀. 안쪽 벽이 조아용이 부딪히는 자리와 꼭 맞게 바깥으로만 두른다. 바닥은 전구 사이에서 잘라 잇는다 */
+  content: ''; position: absolute; inset: -22px -16px -19px; border: solid transparent; border-width: 20px 23px 19px 22px;
+  border-image: url(bg/tub.webp) 88 104 81 98 round stretch;
+}
 .danger #well { animation: danger .4s alternate infinite; }
 @keyframes danger { to { background: rgb(255 170 160 / .75); } }
-#box::before { content: ''; position: absolute; inset: 12cqw calc(50% - 50vw) auto; height: 5px; background: var(--ink); }
+#box::before { content: ''; position: absolute; inset: 12cqw calc(50% - min(50vw, 240px)) auto; height: 5px; background: var(--ink); }
+body.night #box::before { background: var(--paper); }
 #well::after { /* 떨어질 자리 */
   content: ''; position: absolute; left: var(--aim); top: -12cqw; bottom: 0; border-left: 2px dashed rgb(23 56 46 / .3);
 }
-#car { position: absolute; left: var(--aim); top: 0; width: 24cqw; translate: -50% 0; }
+#car { position: absolute; left: var(--aim); bottom: calc(100% - 12.4cqw); height: 13cqw; translate: -50% 0; }
 .ball { position: absolute; width: var(--size); aspect-ratio: 1; border-radius: 50%; box-shadow: inset 0 0 0 2px var(--ink); }
 #box .ball { left: 0; top: 0; will-change: translate; }
 .ball img { position: absolute; max-width: none; pointer-events: none; }
@@ -181,8 +191,10 @@ body:is(.night, .snow) :is(#match, #merge, #stairs) :is(header, .credit, .ground
 @keyframes points { to { translate: -50% -220%; opacity: 0; } }
 .reveal { position: absolute; z-index: 2; translate: -50% 0; display: grid; justify-items: center; gap: 6px; font: 400 26px/1.2 Jua, sans-serif; white-space: nowrap; color: var(--ink); -webkit-text-stroke: 6px #fff; paint-order: stroke fill; pointer-events: none; animation: reveal 1.3s both; }
 #box .reveal .ball { position: relative; width: 44cqw; -webkit-text-stroke: 0; }
+#box .bit { width: 6cqw; height: 6cqw; margin: -3cqw; }
+.crown { display: block; width: 84px; margin: 0 auto 8px; }
 @keyframes reveal { 0% { scale: 0; } 15% { scale: 1.12; } 22%, 80% { scale: 1; opacity: 1; } 100% { scale: 1; opacity: 0; } }
-#chain { display: grid; grid-template-columns: repeat(11, 1fr); gap: 3px; margin: 12px 0 10px; }
+#chain { display: grid; grid-template-columns: repeat(11, 1fr); gap: 3px; margin: 28px 0 10px; }
 #chain .ball { display: grid; place-items: center; font: 400 14px/1 Jua, sans-serif; }
 #merge .ground { margin: 0; padding: 0 0 12px; }
 #merge .actions { margin-top: 10px; }
@@ -359,14 +371,10 @@ body.snow #stairs-count { -webkit-text-stroke-color: #1d285e; }
     </header>
     <div id="box" tabindex="0" role="application" aria-label="왼쪽과 오른쪽 화살표로 옮기고 스페이스로 내려용">
       <div id="well"></div>
-      <svg id="car" viewBox="0 0 160 80" aria-hidden="true" stroke="#17382e" stroke-width="4" stroke-linejoin="round">
-        <path d="M10 6h114q24 4 32 44v18q0 8-8 8H10q-8 0-8-8V14q0-8 8-8z" fill="#fffdf4"/>
-        <path d="M2 52h154v12H2z" fill="#2f7d5b"/>
-        <path d="M14 18h26v22H14zM50 18h26v22H50zM86 18h26v22H86zM122 18q14 5 19 22h-19z" fill="#bfe6ee" stroke-width="3"/>
-        <circle cx="146" cy="58" r="5" fill="#ffd95a" stroke-width="3"/>
-      </svg>
+      <img id="car" src="bg/train.webp" alt="" draggable="false">
     </div>
     <div id="merge-end" class="end" hidden>
+      <img id="merge-crown" class="crown" src="bg/crown.webp" alt="">
       <h3 id="merge-name"></h3>
       <p id="merge-total" class="total"></p>
       <p id="merge-left"></p>
@@ -381,7 +389,7 @@ body.snow #stairs-count { -webkit-text-stroke-color: #1d285e; }
         <p id="merge-hint"></p>
       </div>
       <div class="actions"><a class="button" href="#">처음으로</a></div>
-      <p class="credit">조아용 그림: 용인특례시 (공공누리 제4유형)<br>배경 그림: AI(Gemini)로 제작</p>
+      <p class="credit">조아용 그림: 용인특례시 (공공누리 제4유형)<br>놀이공원·통·경전철 그림: AI(Gemini)로 제작</p>
     </div>
   </section>
 
@@ -433,6 +441,6 @@ body.snow #stairs-count { -webkit-text-stroke-color: #1d285e; }
   </section>
 </main>
 <script src="content.js?v=09555177"></script>
-<script src="quiz.js?v=c8417ac2"></script>
+<script src="quiz.js?v=60afb6b6"></script>
 </body>
 </html>
