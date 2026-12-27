@@ -77,6 +77,7 @@ for (const file of ['content.js', 'quiz.js']) {
   const tag = createHash('sha256').update(read(file).replace(/\r\n/g, '\n')).digest('hex').slice(0, 8);
   assert(read('index.html').includes(`src="${file}?v=${tag}"`), `index.html 에서 ${file} 뒤를 ?v=${tag} 로 바꿔 주세용`);
 }
+for (const { name } of PLACES) assert(fs.existsSync(`${__dirname}/place/${name}.webp`), `단추 그림 없음: ${name}`);
 for (const [, file] of read('index.html').matchAll(/url\((.+?)\)/g)) assert(fs.existsSync(`${__dirname}/${file}`), `파일 없음: ${file}`);
 for (const { id, name } of ALBUM) {
   assert(name, `이름 없음: ${id}`);

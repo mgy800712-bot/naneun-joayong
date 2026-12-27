@@ -239,6 +239,14 @@ if (typeof document !== 'undefined') {
       $('stamps').children[stamped.length - 1].classList.add('new');
       stamping = setTimeout(next, 900);
     });
+    // 단추마다 장소를 떠올리게 하는 그림을 얹는다
+    [...$('choices').children].forEach((button, i) => {
+      const shot = document.createElement('span');
+      shot.className = 'shot';
+      shot.style.backgroundImage = `url("place/${choices[i].name}.webp")`;
+      button.className = 'thumb';
+      button.prepend(shot);
+    });
   };
 
   const showQuiz = () => {
@@ -871,7 +879,9 @@ if (typeof document !== 'undefined') {
     show('start');
   };
 
-  $('lineup').append(...RESULTS.map(({ id, name }) => {
+  // 넷만 세운다. 여덟이 두 줄로 서면 뒤의 용인 명소를 다 가린다
+  const front = ['nongchon', 'noripark', 'haebaragi', 'minsokchon'];
+  $('lineup').append(...RESULTS.filter(({ id }) => front.includes(id)).map(({ id, name }) => {
     const image = new Image();
     image.src = `img/${id}.png`;
     image.alt = name;
