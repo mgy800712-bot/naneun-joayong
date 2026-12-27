@@ -5,8 +5,8 @@ const fs = require('node:fs');
 const vm = require('node:vm');
 
 const read = name => fs.readFileSync(`${__dirname}/${name}`, 'utf8');
-const { NEWS, QUESTIONS, RESULTS, PLACES, BALLS, ALBUM, SIZES, DEPTH, SMALL, pick, quizOf, moreOf, spotOf, newGame, drop, tick, CLIMB, POWER, paceOf, turnsAt } = vm.runInNewContext(
-  `${read('content.js')}\n${read('quiz.js')}\n({ NEWS, QUESTIONS, RESULTS, PLACES, BALLS, ALBUM, SIZES, DEPTH, SMALL, pick, quizOf, moreOf, spotOf, newGame, drop, tick, CLIMB, POWER, paceOf, turnsAt })`);
+const { NEWS, QUESTIONS, RESULTS, PLACES, BALLS, ALBUM, SIZES, DEPTH, SMALL, pick, quizOf, moreOf, spotOf, newGame, drop, tick, CLIMB, SEASONS, POWER, paceOf, turnsAt } = vm.runInNewContext(
+  `${read('content.js')}\n${read('quiz.js')}\n({ NEWS, QUESTIONS, RESULTS, PLACES, BALLS, ALBUM, SIZES, DEPTH, SMALL, pick, quizOf, moreOf, spotOf, newGame, drop, tick, CLIMB, SEASONS, POWER, paceOf, turnsAt })`);
 
 for (const axis of [0, 1, 2]) {
   assert.equal(QUESTIONS.filter(q => q.axis === axis).length, 3, `갈래 ${axis} 질문은 3개여야 해용`);
@@ -54,6 +54,8 @@ BALLS.forEach(({ id, name, place, link, hint }, i) => {
   drops.sort((a, b) => a - b);
   assert(drops[4] >= 55 && drops[4] <= 105, `아무렇게나 놓을 때 끝나는 때가 55~105번을 벗어났어용: ${drops}`);
 }
+for (const file of [...CLIMB.map(({ stair }) => stair), 'gold', ...SEASONS.flatMap(({ name, floats }) => [name, ...floats])]) assert(fs.existsSync(`${__dirname}/stairs/${file}.webp`), `계단 그림이 없어용: ${file}`);
+assert.equal(SEASONS[0].from, 0);
 for (const { place, id } of CLIMB) assert(PLACES.some(({ name }) => name === place) && ALBUM.some(friend => friend.id === id), `계단 오르기 장소나 조아용이 없어용: ${place}`);
 assert(!turnsAt(3, 3, 0) && turnsAt(4, 1, 0) && turnsAt(4, 6, 0.99), '처음 세 칸은 곧고, 같은 쪽은 여섯 칸까지여야 해용');
 {

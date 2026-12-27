@@ -27,11 +27,15 @@ body {
 }
 body.dusk { background-color: #dc8f75; }
 body.night { background-color: #6a5667; }
+body.spring { background-color: #9ed1dc; }
+body.autumn { background-color: #f1c879; }
+body.maple { background-color: #b5644e; }
+body.snow { background-color: #7d88be; }
 
 /* 풍경 세 장(낮·노을·밤)을 겹쳐 두고 위의 것만 서서히 보인다. 바닥이 단추 뒤까지 오게 조금 올리고, 그 아래는 바닥색으로 잇는다 */
 /* 그림 위로 하늘을 한 장 더 이어 둔다. 계단 오르기에서 풍경이 내려가도 비지 않게 */
-#scene { position: fixed; z-index: -1; inset: -108% 0 8%; mask-image: linear-gradient(#000 93%, transparent); transition: translate .3s; }
-#scene div { position: absolute; inset: 0; background: var(--sky); opacity: 0; transition: opacity .9s; }
+#scene { position: fixed; z-index: -1; inset: -108% 0 8%; mask-image: linear-gradient(#000 93%, transparent); }
+#scene div { position: absolute; inset: 0; background: var(--sky); opacity: 0; transition: opacity .9s, translate .3s; }
 #scene div::after { content: ''; position: absolute; inset: 50% 0 0; background: linear-gradient(var(--sky), transparent 12%), var(--picture) center bottom / cover; }
 #scene .day { --sky: #cfe8f1; --picture: url(bg/day-tall.webp); opacity: 1; }
 #scene .dusk { --sky: #fed2be; --picture: url(bg/dusk-tall.webp); }
@@ -42,6 +46,17 @@ body.night { background-color: #6a5667; }
   #scene .night { --picture: url(bg/night-wide.webp); }
 }
 body.dusk #scene .dusk, body.night #scene .night { opacity: 1; }
+/* 계단 오르기의 네 계절. 위 계절이 서서히 덮이도록 지난 계절은 밑에 그대로 둔다 */
+#scene.climb .spring { --sky: #c2e2ed; --picture: url(stairs/spring.webp); }
+#scene.climb .autumn { --sky: #aad6ec; --picture: url(stairs/autumn.webp); }
+#scene.climb .maple { --sky: #fdc4b0; --picture: url(stairs/maple.webp); }
+#scene.climb .snow { --sky: #1d285e; --picture: url(stairs/snow.webp); }
+body:is(.spring, .autumn, .maple, .snow) #scene .spring, body:is(.autumn, .maple, .snow) #scene .autumn, body:is(.maple, .snow) #scene .maple, body.snow #scene .snow { opacity: 1; }
+/* 넓은 화면에서는 휴대전화 모양 칸 안에서 오른다 */
+@media (min-aspect-ratio: 1) {
+  body:is(.spring, .autumn, .maple, .snow) #scene { inset: -108% calc(50% - 240px) 0; mask-image: none; }
+  #field { overflow: clip; }
+}
 main { max-width: 480px; margin: auto; }
 section { min-height: 100dvh; display: flex; flex-direction: column; position: relative; }
 h1, h2, button, .button, .say, .place, #friends, #cards { font-family: Jua, 'Malgun Gothic', sans-serif; font-weight: 400; }
@@ -120,7 +135,7 @@ body.night :is(#ask .words, #previous) { color: var(--paper); }
 #match .name { font-size: clamp(30px, 9vw, 40px); }
 #match .ground { padding-top: 0; }
 #match .sheet { display: grid; align-content: center; min-height: 130px; padding-block: 12px; }
-body.night :is(#match, #merge, #stairs) :is(header, .credit, .ground, #stairs-count) { color: var(--paper); }
+body:is(.night, .snow) :is(#match, #merge, #stairs) :is(header, .credit, .ground, #stairs-count) { color: var(--paper); }
 #cards { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; width: min(100% - 28px, 48dvh); margin: 14px auto; }
 #cards button { position: relative; display: grid; place-items: center; aspect-ratio: 1; padding: 0; border-radius: 16px; }
 #cards img { width: 125%; }
@@ -188,18 +203,19 @@ section > .end { width: min(300px, 86%); }
 #gauge.low { background: #e0483e; }
 #field { container-type: inline-size; position: relative; flex: 1; margin: 0 -10px; overflow-y: clip; touch-action: none; user-select: none; -webkit-user-select: none; }
 #world { position: absolute; left: 50%; bottom: 30%; transition: translate .09s linear; }
-.stair { position: absolute; width: 13cqw; height: 4cqw; translate: -50% 100%; border: 3px solid var(--ink); border-radius: 8px; font: 400 3cqw/1 Jua, sans-serif; display: grid; place-content: center; }
+/* 그림의 윗면 가운데를 밟게 조금 올린다 */
+.stair { position: absolute; width: 16cqw; height: 5cqw; translate: -50% calc(100% - 1cqw); background: center top / 100% auto no-repeat; font: 400 3.6cqw/5.6cqw Jua, sans-serif; text-align: center; -webkit-text-stroke: 4px #fff; paint-order: stroke fill; }
 .stair.gone { translate: -50% 45cqw; opacity: 0; transition: translate .5s ease-in, opacity .5s; }
-.standing { position: absolute; left: 50%; bottom: calc(100% + 1px); max-width: none; pointer-events: none; }
-.cloud { position: absolute; z-index: -1; width: 24cqw; height: 7cqw; border-radius: 99px; background: rgb(255 255 255 / .6); }
-.cloud::before { content: ''; position: absolute; left: 24%; bottom: 40%; width: 42%; aspect-ratio: 1; border-radius: 50%; background: inherit; clip-path: inset(0 0 28%); }
+.standing { position: absolute; left: 50%; bottom: calc(100% - 1cqw); max-width: none; pointer-events: none; }
+.float { position: absolute; z-index: -1; height: 17cqw; translate: -50% 0; opacity: .9; }
 .bit { position: absolute; z-index: 1; width: 10px; height: 10px; border-radius: 3px; pointer-events: none; }
 #hero { position: absolute; left: 50%; bottom: 30%; width: 0; height: 0; }
 #facing {
   position: absolute; left: 0; top: 6cqw; translate: -50% 0; width: 36px; height: 36px; border-radius: 50%;
   display: grid; place-content: center; background: var(--horn); border: 3px solid var(--ink); font: 700 20px/1 sans-serif;
 }
-#stairs-count { position: absolute; inset: 12px 0 auto; text-align: center; font: 400 64px/1 Jua, sans-serif; }
+#stairs-count { position: absolute; z-index: 1; inset: 12px 0 auto; text-align: center; font: 400 64px/1 Jua, sans-serif; -webkit-text-stroke: 8px rgb(255 255 255 / .75); paint-order: stroke fill; pointer-events: none; }
+body.snow #stairs-count { -webkit-text-stroke-color: #1d285e; }
 #banner { position: absolute; top: 84px; left: 50%; translate: -50% 0; width: max-content; max-width: 90%; padding: 8px 18px; border-radius: 18px; background: var(--paper); font: 400 20px/1.35 Jua, sans-serif; text-align: center; white-space: pre-line; }
 #banner:empty { display: none; }
 #pads { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; padding: 10px 0; }
@@ -218,7 +234,7 @@ section > .end { width: min(300px, 86%); }
 </style>
 </head>
 <body>
-<div id="scene" aria-hidden="true"><div class="day"></div><div class="dusk"></div><div class="night"></div></div>
+<div id="scene" aria-hidden="true"><div class="day"></div><div class="dusk"></div><div class="night"></div><div class="spring"></div><div class="autumn"></div><div class="maple"></div><div class="snow"></div></div>
 <main>
   <section id="start">
     <header>
@@ -390,7 +406,7 @@ section > .end { width: min(300px, 86%); }
     </div>
     <div class="ground">
       <a href="#">처음으로</a>
-      <p class="credit">조아용 그림: 용인특례시 (공공누리 제4유형)<br>배경 그림: AI(Gemini)로 제작</p>
+      <p class="credit">조아용 그림: 용인특례시 (공공누리 제4유형)<br>배경·계단 그림: AI(Gemini)로 제작</p>
     </div>
     <div id="stairs-end" class="end" hidden>
       <h3 id="stairs-name"></h3>
@@ -418,7 +434,7 @@ section > .end { width: min(300px, 86%); }
     </div>
   </section>
 </main>
-<script src="content.js?v=f1e905a3"></script>
-<script src="quiz.js?v=24115360"></script>
+<script src="content.js?v=827abc8b"></script>
+<script src="quiz.js?v=f6a44b11"></script>
 </body>
 </html>

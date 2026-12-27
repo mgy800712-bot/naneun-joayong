@@ -228,22 +228,29 @@ const CHAIN = [
 ];
 
 // 「조아용 계단 오르기」에서 20계단마다 지나는 곳과, 거기서 기다리다 이어서 오르는 조아용. 물가에서 시작해 산으로 올라간다.
-// place 는 장소 맞히기에 있는 이름 그대로. feet 는 그림 830×552 안에서 발의 가로 자리, 발바닥 높이, 머리부터 발까지의 키.
+// place 는 장소 맞히기에 있는 이름 그대로. stair 는 그곳까지 밟고 가는 계단 그림(stairs/). feet 는 그림 830×552 안에서 발의 가로 자리, 발바닥 높이, 머리부터 발까지의 키.
 const STARTER = { id: 'sinna', feet: [440, 521, 483] };
 const CLIMB = [
-  { place: '기흥호수공원', id: 'tteona', feet: [441, 533, 513] },
-  { place: '동백호수공원', id: 'kkot', feet: [410, 536, 520] },
-  { place: '백남준아트센터', id: 'chaek', feet: [416, 536, 520] },
-  { place: '한국민속촌', id: 'minsokchon', feet: [413, 534, 515] },
-  { place: '용인농촌테마파크', id: 'nongchon', feet: [424, 546, 543] },
-  { place: '에버랜드', id: 'noripark', feet: [378, 533, 512] },
-  { place: '용인자연휴양림', id: 'baegoksu', feet: [419, 535, 518] },
-  { place: '처인성', id: 'annyeong', feet: [400, 534, 482] },
-  { place: '용인할미산성', id: 'haebaragi', feet: [431, 529, 506] },
-  { place: '조비산', id: 'nongsanmul', feet: [441, 534, 516] },
-  { place: '부아산', id: 'cheongnyeon', feet: [419, 523, 494] },
-  { place: '구봉산', id: 'rudolph', feet: [417, 534, 516] },
-  { place: '석성산', id: 'heart', feet: [407, 535, 516] },
-  { place: '노고봉', id: 'nunsaram', feet: [415, 535, 518] },
-  { place: '광교산', id: 'santa', feet: [493, 532, 512] },
+  { place: '기흥호수공원', stair: 'wood', id: 'tteona', feet: [441, 533, 513] },
+  { place: '동백호수공원', stair: 'log', id: 'kkot', feet: [410, 536, 520] },
+  { place: '백남준아트센터', stair: 'tent', id: 'chaek', feet: [416, 536, 520] },
+  { place: '한국민속촌', stair: 'roof', id: 'minsokchon', feet: [413, 534, 515] },
+  { place: '용인농촌테마파크', stair: 'hay', id: 'nongchon', feet: [424, 546, 543] },
+  { place: '에버랜드', stair: 'tent', id: 'noripark', feet: [378, 533, 512] },
+  { place: '용인자연휴양림', stair: 'log', id: 'baegoksu', feet: [419, 535, 518] },
+  { place: '처인성', stair: 'wall', id: 'annyeong', feet: [400, 534, 482] },
+  { place: '용인할미산성', stair: 'wall', id: 'haebaragi', feet: [431, 529, 506] },
+  { place: '조비산', stair: 'snowrock', id: 'nongsanmul', feet: [441, 534, 516] },
+  { place: '부아산', stair: 'log', id: 'cheongnyeon', feet: [419, 523, 494] },
+  { place: '구봉산', stair: 'snowrock', id: 'rudolph', feet: [417, 534, 516] },
+  { place: '석성산', stair: 'wall', id: 'heart', feet: [407, 535, 516] },
+  { place: '노고봉', stair: 'snowrock', id: 'nunsaram', feet: [415, 535, 518] },
+  { place: '광교산', stair: 'snowrock', id: 'santa', feet: [493, 532, 512] },
+];
+// 오르는 동안 바뀌는 풍경: 몇 계단부터, 하늘에 떠다니는 것. 그림은 stairs/ 에 있고 색은 index.html 의 #scene 에 있다.
+const SEASONS = [
+  { name: 'spring', from: 0, floats: ['cloud', 'balloon'] },
+  { name: 'autumn', from: 40, floats: ['cloud', 'kite'] },
+  { name: 'maple', from: 100, floats: ['cloud', 'balloon', 'kite'] },
+  { name: 'snow', from: 160, floats: ['lantern'] },
 ];

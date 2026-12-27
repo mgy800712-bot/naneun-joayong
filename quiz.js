@@ -151,7 +151,6 @@ if (typeof document !== 'undefined') {
 
   const show = id => {
     document.querySelectorAll('main > section').forEach(section => { section.hidden = section.id !== id; });
-    $('scene').style.translate = '';
     scrollTo(0, 0);
     $(id).querySelector('[tabindex]').focus({ preventScroll: true });
   };
@@ -618,6 +617,8 @@ if (typeof document !== 'undefined') {
     image.style.cssText = `width: ${830 * scale}cqw; margin-left: ${-x * scale}cqw; margin-bottom: ${(bottom - 552) * scale}cqw`;
     return image;
   };
+  const seasonAt = n => SEASONS.findLast(({ from }) => n >= from);
+  const level = () => SEASONS.forEach(({ name }) => { $('scene').querySelector(`.${name}`).style.translate = ''; });
   const showStairs = rival => {
     const world = $('world');
     const game = climbing = {};
@@ -649,7 +650,8 @@ if (typeof document !== 'undefined') {
     const lay = i => {
       const stair = document.createElement('div');
       stair.className = 'stair';
-      stair.style.background = i && i % FLOOR === 0 ? 'var(--horn)' : `hsl(${190 + Math.floor(i / FLOOR) * 50} 75% 82%)`; // 층마다 다른 색
+      const kind = i && i % FLOOR === 0 ? 'gold' : spots[Math.floor(i / FLOOR) % spots.length].stair;
+      stair.style.backgroundImage = `url(stairs/${kind}.webp)`;
       stair.style.left = `${path[i] * 12}cqw`;
       stair.style.bottom = `${i * 10.5}cqw`;
       if (i && i === rival) stair.textContent = '친구';
@@ -658,15 +660,19 @@ if (typeof document !== 'undefined') {
       stairs[i] = stair;
       world.append(stair);
       if (i < 12 || i % 6) return;
-      const cloud = document.createElement('div');
-      cloud.className = 'cloud';
-      cloud.style.left = `${path[i] * 12 + (Math.random() - 0.5) * 90}cqw`;
-      cloud.style.bottom = `${i * 10.5}cqw`;
-      world.append(cloud);
+      const { floats } = seasonAt(i);
+      const float = new Image();
+      float.src = `stairs/${floats[i / 6 % floats.length]}.webp`;
+      float.alt = '';
+      float.className = 'float';
+      float.style.left = `${path[i] * 12 + (Math.random() < 0.5 ? -1 : 1) * (26 + Math.random() * 16)}cqw`; // 계단을 가리지 않게 양옆으로
+      float.style.bottom = `${i * 10.5}cqw`;
+      world.append(float);
     };
     const look = (x, y) => {
       world.style.translate = `${-x * 12}cqw ${y * 10.5}cqw`;
-      $('scene').style.translate = `0 ${Math.min(y * 0.7, 75)}dvh`; // 오를수록 마을이 아래로 멀어진다
+      const { name, from } = seasonAt(n);
+      $('scene').querySelector(`.${name}`).style.translate = `0 ${Math.min((y - from) * 0.7, 40)}dvh`; // 오를수록 풍경이 아래로 멀어진다
     };
     const shout = text => {
       $('banner').textContent = text;
@@ -677,6 +683,7 @@ if (typeof document !== 'undefined') {
     const face = () => {
       $('facing').textContent = facing > 0 ? '↗' : '↖';
     };
+    const season = () => { document.body.className = seasonAt(n).name; };
     const count = () => {
       $('stairs-count').textContent = n;
       $('gauge').style.scale = `${power / POWER} 1`;
@@ -717,7 +724,7 @@ if (typeof document !== 'undefined') {
       $('hero').querySelector('.standing').replaceWith(stairs[n].querySelector('.standing'));
       shout(`${spots[(n / FLOOR - 1) % spots.length].place} 도착!`);
       burst($('field'), '50%', '60%', ['var(--horn)', '#fff', '#ff7fae', '#3fb4e5']);
-      setSky(Math.min(n / FLOOR, SKY.length - 1));
+      season();
     };
     const frame = time => {
       if (climbing !== game || state !== 'run' || $('stairs').hidden) return;
@@ -745,7 +752,7 @@ if (typeof document !== 'undefined') {
       setTimeout(() => {
         if (climbing !== game || $('stairs').hidden) return;
         $('stairs').classList.remove('playing');
-        $('scene').style.translate = ''; // 아래 글씨가 마을 그림과 겹치지 않게
+        level(); // 아래 글씨가 풍경과 겹치지 않게
         $('stairs-end').hidden = false;
         $('again-stairs').focus({ preventScroll: true });
       }, 800);
@@ -777,7 +784,9 @@ if (typeof document !== 'undefined') {
     look(0, 0);
     face();
     count();
-    setSky(0);
+    $('scene').classList.add('climb'); // 계단 오르기를 열 때만 풍경 그림을 받는다
+    level();
+    season();
     show('stairs');
   };
 
