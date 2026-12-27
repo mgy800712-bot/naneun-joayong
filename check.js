@@ -69,8 +69,8 @@ assert(!turnsAt(3, 3, 0) && turnsAt(4, 1, 0) && turnsAt(4, 6, 0.99), '처음 세
     }
     return n;
   };
-  const ends = [2, 3, 4].map(reach);
-  assert(ends[0] >= 20 && ends[0] < ends[1] && ends[1] < ends[2] && ends[2] < 400, `계단 오르기가 너무 쉽거나 어려워용: ${ends}`);
+  const ends = [1.5, 2.5, 3.5].map(reach);
+  assert(ends[0] >= 60 && ends[0] < ends[1] && ends[1] < ends[2] && ends[2] < 600, `계단 오르기가 너무 쉽거나 어려워용: ${ends}`);
 }
 // 파일을 고치면 꼬리표도 바뀌어야, 전에 온 사람의 브라우저가 옛 파일을 섞어 쓰지 않는다.
 for (const file of ['content.js', 'quiz.js']) {

@@ -132,10 +132,11 @@ function tick(game) {
 }
 
 // 조아용 계단 오르기. 남은 힘은 8칸 어치이고, 한 칸 오르면 한 칸 어치가 찬다.
-const POWER = 8;
-const FLOOR = 20; // 계단 이만큼마다 용인 장소를 지난다
-// 1초에 줄어드는 힘. 자동으로 해 보니 1초에 2칸 남짓 누르면 34계단, 3칸 남짓이면 66계단, 4칸 반이면 138계단쯤에서 끝난다.
-const paceOf = n => 1.8 + 3.7 * n / (n + 110);
+const POWER = 10;
+const MISS = 2; // 헛디디면 줄어드는 힘. 한 칸 오르면 1이 차니, 아무렇게나 누르면 손해다
+const FLOOR = 10; // 계단 이만큼마다 용인 장소를 지난다
+// 1초에 줄어드는 힘. 모의 시험: 1초에 1.6번 누르고 8% 틀리면 67계단, 2.3번에 5%면 144계단, 3.3번에 3%면 293계단쯤에서 끝난다.
+const paceOf = n => 0.7 + 3 * n / (n + 180) + n / 300;
 // n번째 계단에서 방향이 바뀌는지. run 은 같은 쪽으로 이어진 칸 수, chance 는 0~1 사이의 아무 수
 const turnsAt = (n, run, chance) => n > 3 && (run >= 6 || chance < Math.min(0.3 + n / 1000, 0.5));
 
@@ -606,10 +607,12 @@ if (typeof document !== 'undefined') {
 
   // 조아용 계단 오르기: 두 단추 모두 한 칸을 오른다. 하나는 가던 쪽으로, 하나는 방향을 바꿔서.
   let climbing; // 지금 하는 판
-  // 발바닥이 계단에 닿게 세운 조아용. 키는 모두 18.5cqw
+  const WIDE = 13.5; // 계단 한 칸의 가로, 세로 간격(cqw)
+  const TALL = 12;
+  // 발바닥이 계단에 닿게 세운 조아용. 키는 모두 21cqw
   const standing = ({ id, feet: [x, bottom, tall] }) => {
     const image = new Image();
-    const scale = 18.5 / tall;
+    const scale = 21 / tall;
     image.src = `img/${id}.png`;
     image.alt = '';
     image.draggable = false;
@@ -635,7 +638,6 @@ if (typeof document !== 'undefined') {
     let n = 0;
     let way = 1;
     let run = 0;
-    let facing = 1;
     let power = POWER;
     let state = 'ready';
     let last;
@@ -658,8 +660,8 @@ if (typeof document !== 'undefined') {
       stair.className = 'stair';
       const kind = i && i % FLOOR === 0 ? 'gold' : spots[Math.floor(i / FLOOR) % spots.length].stair;
       stair.style.backgroundImage = `url(stairs/${kind}.webp)`;
-      stair.style.left = `${path[i] * 12}cqw`;
-      stair.style.bottom = `${i * 10.5}cqw`;
+      stair.style.left = `${path[i] * WIDE}cqw`;
+      stair.style.bottom = `${i * TALL}cqw`;
       if (i && i === rival) stair.textContent = '친구';
       else if (i && i === climb) stair.textContent = '최고';
       if (i && i % FLOOR === 0) stair.append(standing(spots[(i / FLOOR - 1) % spots.length]));
@@ -671,14 +673,14 @@ if (typeof document !== 'undefined') {
       float.src = `stairs/${floats[i / 6 % floats.length]}.webp`;
       float.alt = '';
       float.className = 'float';
-      float.style.left = `${path[i] * 12 + (Math.random() < 0.5 ? -1 : 1) * (26 + Math.random() * 16)}cqw`; // 계단을 가리지 않게 양옆으로
-      float.style.bottom = `${i * 10.5}cqw`;
+      float.style.left = `${path[i] * WIDE + (Math.random() < 0.5 ? -1 : 1) * (26 + Math.random() * 16)}cqw`; // 계단을 가리지 않게 양옆으로
+      float.style.bottom = `${i * TALL}cqw`;
       world.append(float);
     };
     const look = (x, y) => {
-      world.style.translate = `${-x * 12}cqw ${y * 10.5}cqw`;
+      world.style.translate = `${-x * WIDE}cqw ${y * TALL}cqw`;
       const { name, from } = seasonAt(n);
-      $('scene').querySelector(`.${name}`).style.translate = `0 ${Math.min((y - from) * 0.7, 40)}dvh`; // 오를수록 풍경이 아래로 멀어진다
+      $('scene').querySelector(`.${name}`).style.translate = `0 ${Math.min(y - from, 40)}dvh`; // 오를수록 풍경이 아래로 멀어진다
     };
     const shout = text => {
       $('banner').textContent = text;
@@ -686,16 +688,13 @@ if (typeof document !== 'undefined') {
       beep(523, 0.16, 0.3);
       navigator.vibrate?.(40);
     };
-    const face = () => {
-      $('facing').textContent = facing > 0 ? '↗' : '↖';
-    };
     const season = () => { document.body.className = seasonAt(n).name; };
     const count = () => {
       $('stairs-count').textContent = n;
       $('gauge').style.scale = `${power / POWER} 1`;
       $('gauge').classList.toggle('low', power < POWER * 0.35);
     };
-    const step = turn => {
+    const step = side => {
       if (climbing !== game || state === 'over') return;
       if (state === 'ready') {
         state = 'run';
@@ -703,13 +702,14 @@ if (typeof document !== 'undefined') {
         $('banner').textContent = '';
         requestAnimationFrame(frame);
       }
-      if (turn) {
-        facing = -facing;
-        face();
-      }
-      if (path[n + 1] !== path[n] + facing) {
-        look(path[n] + facing, n + 0.6);
-        return finish(true);
+      if (path[n + 1] !== path[n] + side) {
+        power -= MISS;
+        count();
+        if (power <= 0) return finish(true);
+        $('hero').animate([{ translate: '0 0' }, { translate: `${side * 6}cqw -2cqw` }, { translate: `${side * -2}cqw 0` }, { translate: '0 0' }], 220);
+        $('bar').animate([{ translate: '0 0' }, { translate: '5px 0' }, { translate: '-5px 0' }, { translate: '0 0' }], 200);
+        beep(170, 0.12, 0.12);
+        return navigator.vibrate?.(35);
       }
       stairs[n].classList.add('gone'); // 지난 계단은 무너진다
       n++;
@@ -722,7 +722,7 @@ if (typeof document !== 'undefined') {
       if (n % FLOOR) {
         if (rival && n === rival + 1) return shout('친구를 이겼어용!');
         if (climb && n === climb + 1) return shout('새 기록이에용!');
-        beep((turn ? 294 : 262) * 2 ** ([0, 2, 4, 7, 9][n % 5] / 12), 0.08, 0.07);
+        beep((side < 0 ? 294 : 262) * 2 ** ([0, 2, 4, 7, 9][n % 5] / 12), 0.08, 0.07);
         navigator.vibrate?.(6);
         return;
       }
@@ -764,18 +764,18 @@ if (typeof document !== 'undefined') {
       }, 800);
     };
 
-    for (const [id, turn] of [['turn', true], ['climb', false]]) {
-      $(id).onpointerdown = () => step(turn); // 손을 뗄 때까지 기다리지 않아야 빠르게 누를 수 있다
+    for (const [id, side] of [['left', -1], ['right', 1]]) {
+      $(id).onpointerdown = () => step(side); // 손을 뗄 때까지 기다리지 않아야 빠르게 누를 수 있다
       $(id).onclick = event => {
         audio?.resume(); // 아이폰은 눌렀다 뗀 다음에야 소리를 허락한다
-        if (!event.detail) step(turn); // 자판으로 누를 때
+        if (!event.detail) step(side); // 자판으로 누를 때
       };
     }
     $('stairs').onkeydown = event => {
-      const turn = { ArrowLeft: true, ArrowRight: false }[event.key];
-      if (turn === undefined || event.repeat) return;
+      const side = { ArrowLeft: -1, ArrowRight: 1 }[event.key];
+      if (!side || event.repeat) return;
       event.preventDefault();
-      step(turn);
+      step(side);
     };
     $('stairs').classList.remove('playing');
     $('stairs-end').hidden = true;
@@ -783,12 +783,11 @@ if (typeof document !== 'undefined') {
     $('hero').querySelector('.standing')?.remove();
     $('hero').prepend(standing(STARTER));
     $('hero').getAnimations().concat($('banner').getAnimations()).forEach(animation => animation.cancel());
-    $('banner').textContent = rival ? `친구가 ${rival}계단을 올랐어용.\n이길 수 있어용?` : '두 단추 모두 한 칸씩 올라가용.\n계단을 보고 빠르게 눌러용!';
+    $('banner').textContent = rival ? `친구가 ${rival}계단을 올랐어용.\n이길 수 있어용?` : '다음 계단이 있는 쪽을 눌러용.\n헛디디면 힘이 줄어들어용!';
     world.replaceChildren();
     lay(0);
     build();
     look(0, 0);
-    face();
     count();
     loadStairs();
     $('scene').classList.add('climb'); // 계단 오르기를 열 때만 풍경 그림을 받는다

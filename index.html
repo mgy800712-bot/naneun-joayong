@@ -205,22 +205,19 @@ section > .end { width: min(300px, 86%); }
 #world { position: absolute; left: 50%; bottom: 30%; transition: translate .09s linear; }
 #world:not(.drawn) .stair { height: 4cqw; border-radius: 1.5cqw; background-color: #b9824f; background-size: 0; }
 /* 그림의 윗면 가운데를 밟게 조금 올린다 */
-.stair { position: absolute; width: 16cqw; height: 5cqw; translate: -50% calc(100% - 1cqw); background: center top / 100% auto no-repeat; font: 400 3.6cqw/5.6cqw Jua, sans-serif; text-align: center; -webkit-text-stroke: 4px #fff; paint-order: stroke fill; }
+.stair { position: absolute; width: 18cqw; height: 5.5cqw; translate: -50% calc(100% - 1cqw); background: center top / 100% auto no-repeat; font: 400 3.6cqw/5.6cqw Jua, sans-serif; text-align: center; -webkit-text-stroke: 4px #fff; paint-order: stroke fill; }
 .stair.gone { translate: -50% 45cqw; opacity: 0; transition: translate .5s ease-in, opacity .5s; }
 .standing { position: absolute; left: 50%; bottom: calc(100% - 1cqw); max-width: none; pointer-events: none; }
 .float { position: absolute; z-index: -1; height: 17cqw; translate: -50% 0; opacity: .9; }
 .bit { position: absolute; z-index: 1; width: 10px; height: 10px; border-radius: 3px; pointer-events: none; }
 #hero { position: absolute; left: 50%; bottom: 30%; width: 0; height: 0; }
-#facing {
-  position: absolute; left: 0; top: 6cqw; translate: -50% 0; width: 36px; height: 36px; border-radius: 50%;
-  display: grid; place-content: center; background: var(--horn); border: 3px solid var(--ink); font: 700 20px/1 sans-serif;
-}
 #stairs-count { position: absolute; z-index: 1; inset: 12px 0 auto; text-align: center; font: 400 64px/1 Jua, sans-serif; -webkit-text-stroke: 8px rgb(255 255 255 / .75); paint-order: stroke fill; pointer-events: none; }
 body.snow #stairs-count { -webkit-text-stroke-color: #1d285e; }
 #banner { position: absolute; top: 84px; left: 50%; translate: -50% 0; width: max-content; max-width: 90%; padding: 8px 18px; border-radius: 18px; background: var(--paper); font: 400 20px/1.35 Jua, sans-serif; text-align: center; white-space: pre-line; }
 #banner:empty { display: none; }
 #pads { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; padding: 10px 0; }
-#pads button { height: 92px; padding: 0; font-size: 22px; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+#pads button { height: 104px; padding: 4px 0 6px; display: grid; justify-items: center; align-content: center; font-size: 21px; line-height: 1.2; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+#pads img { height: 66px; pointer-events: none; }
 #stairs .ground { margin: 0; padding: 0 0 calc(8px + env(safe-area-inset-bottom)); text-align: center; }
 #stairs .ground a { color: inherit; }
 #stairs .credit { margin-top: 4px; }
@@ -398,12 +395,12 @@ body.snow #stairs-count { -webkit-text-stroke-color: #1d285e; }
     <div id="field">
       <p id="stairs-count"></p>
       <div id="world" aria-hidden="true"></div>
-      <div id="hero"><span id="facing" aria-hidden="true"></span></div>
+      <div id="hero"></div>
       <p id="banner" aria-live="polite"></p>
     </div>
     <div id="pads">
-      <button id="turn">방향 바꾸기</button>
-      <button id="climb" class="main">오르기</button>
+      <button id="left"><img src="img/icecream.png" alt="" draggable="false">왼쪽</button>
+      <button id="right"><img src="img/subak.png" alt="" draggable="false">오른쪽</button>
     </div>
     <div class="ground">
       <a href="#">처음으로</a>
@@ -435,7 +432,7 @@ body.snow #stairs-count { -webkit-text-stroke-color: #1d285e; }
     </div>
   </section>
 </main>
-<script src="content.js?v=827abc8b"></script>
-<script src="quiz.js?v=c9d07697"></script>
+<script src="content.js?v=09555177"></script>
+<script src="quiz.js?v=c8417ac2"></script>
 </body>
 </html>

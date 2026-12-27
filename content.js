@@ -227,7 +227,7 @@ const CHAIN = [
   { id: 'noripark', color: '#ff7fae', fit: [391, 280, 265] },
 ];
 
-// 「조아용 계단 오르기」에서 20계단마다 지나는 곳과, 거기서 기다리다 이어서 오르는 조아용. 물가에서 시작해 산으로 올라간다.
+// 「조아용 계단 오르기」에서 10계단마다 지나는 곳과, 거기서 기다리다 이어서 오르는 조아용. 물가에서 시작해 산으로 올라간다.
 // place 는 장소 맞히기에 있는 이름 그대로. stair 는 그곳까지 밟고 가는 계단 그림(stairs/). feet 는 그림 830×552 안에서 발의 가로 자리, 발바닥 높이, 머리부터 발까지의 키.
 const STARTER = { id: 'sinna', feet: [440, 521, 483] };
 const CLIMB = [
@@ -250,7 +250,7 @@ const CLIMB = [
 // 오르는 동안 바뀌는 풍경: 몇 계단부터, 하늘에 떠다니는 것. 그림은 stairs/ 에 있고 색은 index.html 의 #scene 에 있다.
 const SEASONS = [
   { name: 'spring', from: 0, floats: ['cloud', 'balloon'] },
-  { name: 'autumn', from: 40, floats: ['cloud', 'kite'] },
-  { name: 'maple', from: 100, floats: ['cloud', 'balloon', 'kite'] },
-  { name: 'snow', from: 160, floats: ['lantern'] },
+  { name: 'autumn', from: 30, floats: ['cloud', 'kite'] },
+  { name: 'maple', from: 60, floats: ['cloud', 'balloon', 'kite'] },
+  { name: 'snow', from: 90, floats: ['lantern'] },
 ];
