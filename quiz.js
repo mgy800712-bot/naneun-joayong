@@ -197,6 +197,7 @@ if (typeof document !== 'undefined') {
 
   const show = id => {
     document.querySelectorAll('main > section').forEach(section => { section.hidden = section.id !== id; });
+    $('scene').classList.toggle('raised', id === 'start');
     $('scene').classList.toggle('park', id === 'merge');
     $('scene').classList.toggle('village', id === 'match');
     $('scene').classList.toggle('ride', ['found', 'today', 'album'].includes(id) || (id === 'ask' && $('ask').classList.contains('quiz')));
@@ -992,14 +993,6 @@ if (typeof document !== 'undefined') {
     show('start');
   };
 
-  // 넷만 세운다. 여덟이 두 줄로 서면 뒤의 용인 명소를 다 가린다
-  const front = ['nongchon', 'noripark', 'haebaragi', 'minsokchon'];
-  $('lineup').append(...RESULTS.filter(({ id }) => front.includes(id)).map(({ id, name }) => {
-    const image = new Image();
-    image.src = `img/${id}.png`;
-    image.alt = name;
-    return image;
-  }));
   $('news').append(...NEWS.map(({ text, link }) => {
     const item = document.createElement('li');
     const anchor = document.createElement('a');

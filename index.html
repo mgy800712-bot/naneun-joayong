@@ -34,7 +34,9 @@ body.snow { background-color: #7d88be; }
 
 /* 풍경 세 장(낮·노을·밤)을 겹쳐 두고 위의 것만 서서히 보인다. 바닥이 단추 뒤까지 오게 조금 올리고, 그 아래는 바닥색으로 잇는다 */
 /* 그림 위로 하늘을 한 장 더 이어 둔다. 계단 오르기에서 풍경이 내려가도 비지 않게 */
-#scene { position: fixed; z-index: -1; inset: -108% 0 8%; mask-image: linear-gradient(#000 93%, transparent); }
+#scene { position: fixed; z-index: -1; inset: -108% 0 8%; mask-image: linear-gradient(#000 93%, transparent); transition: translate .9s; }
+/* 긴 휴대전화의 첫 화면: 명소가 단추에 가리지 않게 풍경을 빈 곳으로 올린다 */
+@media (max-aspect-ratio: 52 / 100) { #scene.raised { translate: 0 -19dvh; } }
 #scene div { position: absolute; inset: 0; background: var(--sky); opacity: 0; transition: opacity .9s, translate .3s; }
 #scene div::after { content: ''; position: absolute; inset: 50% 0 0; background: linear-gradient(var(--sky), transparent 12%), var(--picture) center bottom / cover; }
 #scene .day { --sky: #c4e5f1; --picture: url(bg/day-tall.webp); opacity: 1; }
@@ -86,11 +88,12 @@ button:active, .button:active { translate: 0 3px; box-shadow: 0 1px 0 rgb(23 56 
 .ground { margin-top: auto; padding: 56px 22px calc(18px + env(safe-area-inset-bottom)); }
 
 #start { text-align: center; }
-#start header { padding: 5dvh 22px 0; }
-#start h1 { font-size: clamp(44px, 13.5vw, 60px); line-height: 1.12; }
-#start p { margin-top: 14px; }
-#lineup { display: grid; grid-template-columns: repeat(4, 1fr); margin: auto 0 -50px; padding: 17dvh 10px 0; position: relative; z-index: 1; }
-#lineup img { width: 150%; margin-left: -25%; }
+/* 단추 다섯 개가 내리지 않아도 보이게 위쪽을 짧게 둔다 */
+#start header { padding: 4dvh 14px 0; }
+#start h1 { font-size: clamp(34px, 11vw, 50px); line-height: 1.12; }
+#start header p { margin-top: 6px; font-size: clamp(14px, 4.3vw, 18px); line-height: 1.45; }
+#start .ground { padding-top: 12px; }
+#start .actions { margin-top: 0; }
 
 #ask header { height: 150px; position: relative; }
 #sun {
@@ -294,10 +297,9 @@ body.snow #stairs-count { -webkit-text-stroke-color: #1d285e; }
 <main>
   <section id="start">
     <header>
-      <h1 tabindex="-1">나는 어떤<br>조아용?</h1>
-      <p>용인에서 하루를 보내용!<br>9번만 고르면 나를 닮은<br>조아용이 나와용.</p>
+      <h1 tabindex="-1">나는 어떤 조아용?</h1>
+      <p>용인에서 하루를 보내용!<br>9번만 고르면 나를 닮은 조아용이 나와용.</p>
     </header>
-    <div id="lineup"></div>
     <div class="ground">
       <div class="actions">
         <a class="button main thumb" href="#1"><span class="shot day"><img src="img/tteona.png" alt="" style="left: 18%; bottom: 4%; width: 30%"><img src="img/sajin.png" alt="" style="left: 50%; bottom: 4%; width: 30%"><img src="img/daldeongi.png" alt="" style="left: 82%; bottom: 4%; width: 30%"></span>시작해용</a>
@@ -490,6 +492,6 @@ body.snow #stairs-count { -webkit-text-stroke-color: #1d285e; }
   </section>
 </main>
 <script src="content.js?v=01379ad9"></script>
-<script src="quiz.js?v=bce70985"></script>
+<script src="quiz.js?v=587fa27b"></script>
 </body>
 </html>
