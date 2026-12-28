@@ -52,6 +52,10 @@ BALLS.forEach(({ id, name, place, link, hint }, i) => {
   run(candy, 1);
   assert.deepEqual([...candy.balls.map(({ level }) => level)].sort((a, b) => a - b), [3, CANDY], '합친 곳 바로 옆의 솜사탕만 사라져야 해용');
 
+  const line = newGame();
+  const candies = Array.from({ length: 4 }, () => Array.from({ length: 25 }, () => nextOf(line)).filter(level => level === CANDY).length);
+  assert(candies[0] >= 4 && candies.every((n, i) => !i || n > candies[i - 1]), `솜사탕은 갈수록 자주 와야 해용: ${candies}`);
+
   const guest = Object.assign(newGame(), { drops: 10, order: { level: 5, left: 2 } });
   drop(guest, 4, 0.5);
   drop(guest, 4, 0.5);
@@ -86,7 +90,7 @@ BALLS.forEach(({ id, name, place, link, hint }, i) => {
     drops.push(count);
   }
   drops.sort((a, b) => a - b);
-  assert(drops[4] >= 50 && drops[4] <= 95, `아무렇게나 놓을 때 끝나는 때가 50~95번을 벗어났어용: ${drops}`);
+  assert(drops[4] >= 45 && drops[4] <= 85, `아무렇게나 놓을 때 끝나는 때가 45~85번을 벗어났어용: ${drops}`);
 }
 for (const file of [...CLIMB.map(({ stair }) => stair), 'gold', ...SEASONS.flatMap(({ name, floats }) => [name, ...floats])]) assert(fs.existsSync(`${__dirname}/stairs/${file}.webp`), `계단 그림이 없어용: ${file}`);
 assert.equal(SEASONS[0].from, 0);

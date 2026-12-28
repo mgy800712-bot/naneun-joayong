@@ -44,7 +44,7 @@ const spotOf = item => ({ ...PLACES.find(({ name }) => name === item.place), ...
 const randomSeed = () => 1 + Math.floor(Math.random() * 2147483645);
 
 // 조아용 합치기. 길이는 모두 통의 너비를 1로 본 값이고, 높이 0이 넘으면 안 되는 줄이다.
-// 차례마다의 반지름. 끝의 둘은 솜사탕과 별이다. 자동으로 해 보니 아무 데나 놓으면 73번쯤, 앞을 내다보고 놓으면 125번쯤에서 끝나고, 가장 큰 것은 일곱 판에 한 번 나왔다.
+// 차례마다의 반지름. 끝의 둘은 솜사탕과 별이다. 자동으로 해 보니 아무 데나 놓으면 64번쯤, 앞을 내다보고 놓으면 99번쯤에서 끝나고, 가장 큰 것은 열 판에 한 번 나왔다.
 const SIZES = [0.056, 0.071, 0.087, 0.104, 0.121, 0.139, 0.158, 0.179, 0.202, 0.228, 0.258, 0.11, 0.075];
 const CANDY = CHAIN.length; // 합쳐지지 않고 자리만 차지한다. 바로 옆에서 합치면 사라진다
 const STAR = CANDY + 1; // 무엇과 닿아도 그것을 한 단계 키운다. 손님을 태워 주면 받는다
@@ -53,11 +53,11 @@ const HANG = 0.12; // 열차가 줄 위로 이만큼 높은 데서 내려 준다
 const SMALL = 5; // 열차가 내려 주는 것은 작은 것 다섯 가지. 그보다 커지면 놀이공원에 노을이 진다
 const NIGHT = 8; // 이만큼 커지면 밤이 되어 불이 켜진다
 const TICK = 1 / 60;
-const CANDY_EVERY = 6; // 이만큼에 한 번 솜사탕이 온다
+const candyEvery = sent => Math.max(2, 5 - Math.floor(sent / 25)); // 이만큼에 한 번 솜사탕이 온다. 갈수록 자주 온다
 const RIDE_EVERY = 22; // 이만큼 내릴 때마다 롤러코스터가 지나가며 통을 흔든다
 const FULL = 20; // 합쳐서 이만큼 채우면 퍼레이드
 const PARADE = 10; // 퍼레이드 시간(초). 점수가 두 배다
-const TRIES = { 5: 10, 6: 16, 7: 26, 8: 42 }; // 손님이 바라는 조아용마다, 몇 번 안에 만들어야 하는지
+const TRIES = { 5: 6, 6: 10, 7: 17, 8: 28 }; // 손님이 바라는 조아용마다, 몇 번 안에 만들어야 하는지
 
 const BALLS = CHAIN.map(item => spotOf({ ...ALBUM.find(({ id }) => id === item.id), ...item }));
 // 경전철 손님. 지금까지 만든 가장 큰 것과 그 앞뒤 것을 바라서, 갈수록 어려워진다.
@@ -72,7 +72,7 @@ const nextOf = game => {
     game.stars--;
     return STAR;
   }
-  return ++game.sent % CANDY_EVERY ? Math.floor(game.random() * SMALL) : CANDY;
+  return ++game.sent % candyEvery(game.sent) ? Math.floor(game.random() * SMALL) : CANDY;
 };
 const drop = (game, level, x) => {
   const ball = { level, x, y: SIZES[level] - HANG, r: SIZES[level], vx: 0, vy: 0, age: 0, high: 0 };
