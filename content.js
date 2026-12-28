@@ -1,7 +1,7 @@
 // 홍보부서가 바꾸는 파일. 따옴표 안의 글과 주소만 고치고, 고친 뒤 `node check.js` 로 확인한다.
 
 const NEWS = [
-  { text: '신봉도서관, 12월 28일 문을 열어용', link: 'https://lib.yongin.go.kr/intro/20005/bbsPostDetail.do?postIdx=403540' },
+  { text: '용인시청소년수련원 썰매장, 2월 21일까지 해용. 용인시민은 40% 할인!', link: 'https://www.yiyf.or.kr/yytc/lay1/bbs/S48T112C457/A/41/view.do?article_seq=311341' },
   { text: '용인 생활관광 미션투어, 2027년 12월까지 해용', link: 'https://itour.yongin.go.kr/stamptour' },
 ];
 
