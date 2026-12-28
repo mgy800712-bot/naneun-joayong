@@ -39,6 +39,13 @@ function moreOf(day, seed) {
   return shuffle(PLACES.filter(place => !used.includes(place)), seed).map(place => questionOf(place, seed));
 }
 
+// 「오늘의 조아용」에 놓을 카드 세 장. 16일 동안은 같은 조아용이 다시 나오지 않고, 가 볼 곳은 오늘·내일 문제의 답을 피한다.
+function cardsOf(day) {
+  const turn = day % 16 * 3;
+  const places = moreOf(day, day);
+  return shuffle(ALBUM, 1 + Math.floor(day / 16)).slice(turn, turn + 3).map((friend, i) => ({ friend, place: places[i].place }));
+}
+
 // 조아용에 딸린 장소의 소개 글(hint)과 주소(link). 따로 적지 않았으면 장소 맞히기에 있는 것을 쓴다.
 const spotOf = item => ({ ...PLACES.find(({ name }) => name === item.place), ...item });
 const randomSeed = () => 1 + Math.floor(Math.random() * 2147483645);
@@ -185,6 +192,95 @@ const paceOf = n => 0.7 + 3 * n / (n + 180) + n / 300;
 // n번째 계단에서 방향이 바뀌는지. run 은 같은 쪽으로 이어진 칸 수, chance 는 0~1 사이의 아무 수
 const turnsAt = (n, run, chance) => n > 3 && (run >= 6 || chance < Math.min(0.3 + n / 1000, 0.5));
 
+// 경전철 태우기. 맨 윗줄 앞이 타는 곳이고, 빈칸을 지나 거기까지 나올 수 있는 조아용만 움직인다.
+// 이번 열차가 기다리는 조아용은 바로 타고, 아니면 대기 의자에 앉는다. 셋이 타면 떠난다.
+const CAR = 3;
+const SEATS = 5;
+// 역마다 가로, 세로, 조아용 종류, 화분, 얼굴을 가린 조아용의 수와 씨앗. 자동으로 200판씩 해 보고 갈수록 어려운 씨앗을 골랐다:
+// 아무나 눌러도 1역은 다 되고, 8역은 40%, 15역은 3%만 된다. 앞을 살펴 누르면 10역까지 거의 다, 15역은 58%가 된다.
+const STAGES = [
+  [4, 3, 3, 0, 0, 4], [5, 3, 3, 0, 0, 9], [5, 4, 4, 2, 0, 10], [5, 4, 4, 2, 0, 3], [5, 5, 4, 1, 0, 12],
+  [5, 5, 5, 1, 3, 5], [6, 4, 5, 0, 4, 6], [6, 5, 5, 3, 4, 8], [6, 5, 6, 3, 5, 3], [6, 5, 6, 0, 6, 10],
+  [6, 6, 6, 6, 6, 8], [6, 6, 7, 3, 7, 10], [6, 6, 7, 3, 8, 5], [6, 6, 8, 0, 9, 6], [6, 6, 8, 3, 10, 2],
+];
+
+// 빈칸만 지나 맨 윗줄까지 가는 가장 짧은 길. 막혔으면 undefined
+function pathOf({ cols, spots, left }, from) {
+  const paths = [[from]];
+  const seen = new Set([from]);
+  for (const path of paths) {
+    const at = path.at(-1);
+    if (at < cols) return path;
+    for (const next of [at - cols, at % cols ? at - 1 : -1, (at + 1) % cols ? at + 1 : -1, at + cols]) {
+      if (next < 0 || seen.has(next) || !spots.has(next) || left.has(next)) continue;
+      seen.add(next);
+      paths.push([...path, next]);
+    }
+  }
+}
+
+// 한 명을 내보낸다. 못 나가면 undefined, 나가면 일어난 일을 차례로 돌려준다.
+function send(ride, rider) {
+  const { left, kinds, trains, seats } = ride;
+  const seat = seats.indexOf(undefined);
+  const fits = kinds[rider] === trains[ride.train];
+  if (!left.has(rider) || !pathOf(ride, rider) || (!fits && seat < 0)) return;
+  left.delete(rider);
+  if (!fits) {
+    seats[seat] = rider;
+    return [{ rider, seat }];
+  }
+  const events = [{ rider, car: ride.aboard.push(rider) - 1 }];
+  while (ride.aboard.length === CAR) {
+    events.push({ leave: ride.aboard });
+    ride.aboard = [];
+    ride.train++;
+    seats.forEach((rider, i) => {
+      if (rider === undefined || kinds[rider] !== trains[ride.train] || ride.aboard.length === CAR) return;
+      seats[i] = undefined;
+      events.push({ rider, car: ride.aboard.push(rider) - 1 });
+    });
+  }
+  return events;
+}
+const freeOf = ride => [...ride.left].filter(rider => pathOf(ride, rider));
+const stuck = ride => ride.left.size > 0 && !ride.seats.includes(undefined) && !freeOf(ride).some(rider => ride.kinds[rider] === ride.trains[ride.train]);
+const rideOf = stage => ({ ...stage, left: new Set(stage.spots), seats: Array(SEATS).fill(), aboard: [], train: 0 });
+
+// 빈 판에서 한 명씩 내보내며 그때그때 누구였는지를 정한다. 그래서 어떤 판이든 그 차례(answer)대로 하면 반드시 풀린다.
+function stageOf(n) {
+  const [cols, rows, variety, walls, masks, seed] = STAGES[n] ?? [...STAGES[10 + n % 5].slice(0, 5), n];
+  let now = seed;
+  const random = count => (now = now * 48271 % 2147483647) % count;
+  const spots = new Set(Array(cols * rows).keys());
+  while (cols * rows - spots.size < walls) { // 화분은 누구도 가두지 않는 자리에만
+    const wall = cols + random(cols * rows - cols);
+    if (!spots.delete(wall)) continue;
+    if ([...spots].some(spot => !pathOf({ cols, spots, left: new Set() }, spot))) spots.add(wall);
+  }
+  const count = spots.size / CAR;
+  const trains = shuffle(Array.from({ length: count }, (_, i) => i % variety), seed + 7);
+  const rest = Array(variety).fill(0);
+  trains.forEach(kind => { rest[kind] += CAR; });
+  const kinds = [];
+  const ride = rideOf({ cols, spots, trains, kinds });
+  const answer = [];
+  while (ride.left.size) {
+    const free = freeOf(ride);
+    const rider = free[random(free.length)];
+    const wait = ride.seats.filter(seat => seat !== undefined).length;
+    const later = trains.slice(ride.train + 1, ride.train + 4).filter(kind => kind !== trains[ride.train] && rest[kind]);
+    const kind = later.length && wait < SEATS - 1 && random(2) ? later[random(later.length)] : trains[ride.train];
+    rest[kind]--;
+    kinds[rider] = kind;
+    answer.push(rider);
+    send(ride, rider);
+  }
+  const stage = { cols, rows, spots, trains, kinds, answer };
+  const front = freeOf(rideOf(stage));
+  return { ...stage, masked: shuffle([...spots].filter(rider => !front.includes(rider)), seed + 7).slice(0, masks) };
+}
+
 if (typeof document !== 'undefined') {
   const $ = id => document.getElementById(id);
 
@@ -199,7 +295,7 @@ if (typeof document !== 'undefined') {
     document.querySelectorAll('main > section').forEach(section => { section.hidden = section.id !== id; });
     $('scene').classList.toggle('raised', id === 'start');
     $('scene').classList.toggle('park', id === 'merge');
-    $('scene').classList.toggle('village', id === 'match');
+    $('scene').classList.toggle('village', id === 'match' || id === 'card');
     $('scene').classList.toggle('ride', ['found', 'today', 'album'].includes(id) || (id === 'ask' && $('ask').classList.contains('quiz')));
     scrollTo(0, 0);
     $(id).querySelector('[tabindex]').focus({ preventScroll: true });
@@ -251,6 +347,8 @@ if (typeof document !== 'undefined') {
       album: (saved.album || []).filter(id => ALBUM.some(friend => friend.id === id)),
       points: saved.points || 0, // 조아용 합치기에서 가장 높은 점수
       climb: saved.climb || 0, // 계단 오르기에서 가장 높이 오른 계단 수
+      lucky: saved.lucky || {}, // 오늘의 조아용: 뽑은 날(day), 고른 자리(pick), 이어서 온 날수(days)
+      ride: saved.ride || 0, // 경전철 태우기에서 지나온 역의 수
       quiet: !!saved.quiet,
     };
   };
@@ -387,6 +485,64 @@ if (typeof document !== 'undefined') {
     }));
     $('to-quiz').textContent = marks.length < DAILY ? '오늘의 문제 풀기' : '오늘 점수 보기';
     show('album');
+  };
+
+  // 오늘의 조아용: 하루 한 장. 카드 세 장은 그날 누구에게나 같고, 무엇을 고르느냐가 다르다.
+  const showCard = () => {
+    const { day, lucky } = load();
+    const cards = cardsOf(day);
+    const open = ({ friend, place }, days) => {
+      $('card').classList.add('picked');
+      $('card-who').textContent = days > 1 ? `${days}일째 이어서 만났어용` : '오늘의 조아용';
+      $('card-name').textContent = friend.name;
+      $('card-say').textContent = CHEERS[friend.id];
+      $('card-picture').src = `img/${friend.id}.png`;
+      $('card-picture').alt = friend.name;
+      $('card-shot').style.backgroundImage = `url("place/${place.name}.webp")`;
+      $('card-place').textContent = place.name;
+      $('card-place').href = place.link;
+      $('card-hint').textContent = place.hint;
+      $('share-card').textContent = '친구에게 보내기';
+      $('share-card').onclick = () => share($('share-card'),
+        `오늘의 조아용은 ${friend.name}!\n“${CHEERS[friend.id]}”\n가 볼 곳: ${place.name}\n너도 한 장 뽑아 봐용!\n`);
+    };
+    $('card').classList.remove('picked');
+    setSky(1);
+    if (lucky.day === day) {
+      open(cards[lucky.pick], lucky.days);
+      return show('card');
+    }
+    $('card-who').textContent = '하루에 한 장!';
+    $('card-name').textContent = '오늘의 조아용';
+    $('card-say').textContent = '마음이 가는 카드를 골라 봐용';
+    preload('coin', 'plum');
+    let picked = false;
+    $('deck').replaceChildren(...cards.map((card, pick) => {
+      const button = document.createElement('button');
+      const image = new Image();
+      image.src = `img/${card.friend.id}.png`;
+      image.alt = '';
+      button.append(image);
+      button.ariaLabel = `카드 ${pick + 1}`;
+      button.onclick = () => {
+        if (picked) return;
+        const state = load();
+        if (state.day !== day || state.lucky.day === day) return showCard(); // 자정이 지났거나 다른 창에서 이미 뽑았으면
+        picked = true;
+        const days = state.lucky.day === day - 1 ? state.lucky.days + 1 : 1;
+        save({ ...state, lucky: { day, pick, days } });
+        button.classList.add('open');
+        beep(523, 0.16, 0.35);
+        burst($('deck'), `${button.offsetLeft + button.offsetWidth / 2}px`, `${button.offsetTop + button.offsetHeight / 2}px`, ['var(--coin)', 'var(--plum)']);
+        stamping = setTimeout(() => {
+          open(card, days);
+          scrollTo(0, 0);
+          $('card-name').focus({ preventScroll: true });
+        }, 1100);
+      };
+      return button;
+    }));
+    show('card');
   };
 
   // 게임 화면 아래 종이에 한 줄 말과, 있으면 용인 장소를 보여 준다.
@@ -951,6 +1107,182 @@ if (typeof document !== 'undefined') {
     show('stairs');
   };
 
+  // 경전철 태우기. 자리는 모두 #plaza 의 너비를 100으로 본 값(cqw)이다.
+  const RIDERS = [3, 5, 4, 10, 7, 6, 9, 0]; // 작게 봐도 색이 다른 조아용(합치기 차례의 번호)
+  let riding; // 지금 하는 판
+  const showRide = () => {
+    const n = load().ride;
+    const station = STATIONS[n % STATIONS.length];
+    const lap = Math.floor(n / STATIONS.length);
+    const stage = stageOf(n);
+    const plaza = $('plaza');
+    let ride = riding = rideOf(stage);
+    const game = ride; // 되돌리면 ride 는 바뀌고 game 은 그대로다
+    const hidden = new Set(stage.masked);
+    const past = [];
+    let undos = 3;
+    let line = Promise.resolve(); // 열차가 바뀌는 동안 누른 것은 줄을 섰다가 이어진다
+
+    const CELL = Math.min(17, 94 / stage.cols);
+    const BALL = CELL * 0.88;
+    const spotAt = i => [50 + (i % stage.cols - (stage.cols - 1) / 2) * CELL, 58 + (Math.floor(i / stage.cols) + 0.5) * CELL, 1];
+    const seatAt = i => [50 + (i - 2) * 14.5, 45, 11.5 / BALL];
+    const carAt = i => [[45.5, 58.3, 70.7][i], 13.6, 10.4 / BALL];
+    const css = ([x, y, scale]) => ({ translate: `calc(${x}cqw - 50%) calc(${y}cqw - 50%)`, scale });
+    const alive = () => riding === game && !$('ride').hidden;
+
+    const riders = new Map([...stage.spots].map(i => {
+      const button = document.createElement('button');
+      button.className = 'rider';
+      button.style.setProperty('--size', `${BALL}cqw`);
+      button.append(ballOf(RIDERS[stage.kinds[i]]));
+      button.onclick = () => { line = line.then(() => tap(i)); };
+      return [i, button];
+    }));
+    // 나올 수 있는 조아용은 도드라지고, 가려졌던 얼굴도 그때 보인다
+    const light = () => {
+      const free = freeOf(ride);
+      free.forEach(i => hidden.delete(i));
+      for (const [i, button] of riders) {
+        const { name } = BALLS[RIDERS[stage.kinds[i]]];
+        button.classList.toggle('free', free.includes(i));
+        button.classList.toggle('masked', hidden.has(i));
+        button.ariaLabel = hidden.has(i) ? '아직 안 보이는 조아용' : name;
+        button.ariaDisabled = !free.includes(i);
+      }
+    };
+    const signs = () => {
+      const [now, next] = [ride.train, ride.train + 1].map(train => stage.trains[train]);
+      $('ride-now').replaceChildren(...now === undefined ? [] : [ballOf(RIDERS[now])]);
+      $('ride-next').replaceChildren(...next === undefined ? [] : [ballOf(RIDERS[next])]);
+      $('ride-left').textContent = `열차 ${stage.trains.length - ride.train}대 남음`;
+      plaza.ariaLabel = now === undefined ? '' : `이번 열차는 ${BALLS[RIDERS[now]].name} ${CAR}명을 기다려용`;
+    };
+    const lay = () => {
+      for (const [i, button] of riders) {
+        const seat = ride.seats.indexOf(i);
+        const car = ride.aboard.indexOf(i);
+        button.hidden = !ride.left.has(i) && seat < 0 && car < 0;
+        Object.assign(button.style, css(ride.left.has(i) ? spotAt(i) : seat < 0 ? carAt(Math.max(car, 0)) : seatAt(seat)));
+      }
+      light();
+      signs();
+      $('undo').textContent = `되돌리기 ${undos}`;
+      $('undo').disabled = !undos || !past.length;
+    };
+    const tip = text => { $('ride-tip').textContent = text; };
+    const play = (element, steps, options) => element.animate(steps, options).finished.catch(() => {}); // 도중에 다른 화면으로 가면 끊기는데, 그래도 괜찮다
+    const walk = (i, spots) => {
+      const button = riders.get(i);
+      const from = getComputedStyle(button);
+      const steps = [{ translate: from.translate, scale: from.scale }, ...spots.map(css)];
+      Object.assign(button.style, steps.at(-1));
+      return play(button, steps, { duration: calm ? 0 : 90 + 55 * spots.length, easing: 'ease-in-out' });
+    };
+    const roll = async leaving => {
+      const cars = [$('ride-train'), ...leaving.map(i => riders.get(i))];
+      beep(392, 0.12, 0.3);
+      navigator.vibrate?.(25);
+      burst(plaza, '58cqw', '14cqw', ['var(--horn)', '#fff', '#ff7fae', '#3fb4e5']);
+      const time = calm ? 0 : 420;
+      await Promise.all(cars.map(car => play(car, [{ transform: 'none' }, { transform: 'translateX(-110cqw)' }], { duration: time, easing: 'ease-in' })));
+      leaving.forEach(i => { riders.get(i).hidden = true; });
+      signs();
+      if (ride.train === stage.trains.length) return;
+      await play($('ride-train'), [{ transform: 'translateX(110cqw)' }, { transform: 'none' }], { duration: time, easing: 'ease-out' });
+    };
+
+    const tap = async i => {
+      if (!alive() || !ride.left.has(i)) return;
+      const path = pathOf(ride, i);
+      const before = { ...ride, left: new Set(ride.left), seats: [...ride.seats], aboard: [...ride.aboard] };
+      const events = send(ride, i);
+      if (!events) {
+        tip(path ? '의자가 꽉 찼어용! 이번 열차 손님을 찾아용.' : '앞이 막혔어용. 하얀 테만 나올 수 있어용.');
+        riders.get(i).animate([{ transform: 'none' }, { transform: 'translateX(5px)' }, { transform: 'translateX(-5px)' }, { transform: 'none' }], 200);
+        beep(170, 0.12, 0.12);
+        return navigator.vibrate?.(35);
+      }
+      past.push(before);
+      light();
+      $('undo').disabled = !undos;
+      tip('');
+      beep(events[0].car === undefined ? 262 : 330 * 2 ** (events[0].car / 6), 0.12, 0.12);
+      const leaves = events.some(({ leave }) => leave);
+      let moves = [];
+      for (const { rider, car, seat, leave } of events) {
+        if (leave) {
+          await Promise.all(moves);
+          moves = [];
+          if (!alive()) return;
+          await roll(leave);
+          if (!alive()) return;
+        } else {
+          moves.push(walk(rider, [...rider === i ? path.slice(1).map(spotAt) : [], car === undefined ? seatAt(seat) : carAt(car)]));
+        }
+      }
+      if (!ride.left.size && ride.train === stage.trains.length) return arrive();
+      if (!stuck(ride)) return;
+      if (!leaves) await Promise.all(moves);
+      if (alive()) finish(false);
+    };
+    const arrive = () => {
+      save({ ...load(), ride: Math.max(load().ride, n + 1) });
+      for (const x of [20, 50, 80]) burst(plaza, `${x}cqw`, '60cqw', ['var(--horn)', '#fff', '#ff7fae', '#3fb4e5']);
+      [523, 659, 784, 1047].forEach((pitch, i) => setTimeout(() => beep(pitch, 0.14, 0.25), i * 110));
+      finish(true);
+    };
+    const finish = won => {
+      const last = won && (n + 1) % STATIONS.length === 0;
+      const next = STATIONS[(n + 1) % STATIONS.length];
+      $('ride-result').textContent = !won ? '의자가 꽉 찼어용!' : last ? '종점까지 다 왔어용!' : `${station.name}역 손님을 다 태웠어용!`;
+      showSpot('ride', won ? `${station.name}역에서 가까운 곳` : `열차가 ${stage.trains.length - ride.train}대 남았어용. ${undos ? '한 수 되돌리거나 ' : ''}다시 해 봐용.`, won && station);
+      $('ride-again').textContent = !won ? '다시 하기' : last ? '기흥역부터 더 어렵게' : `다음은 ${next.name}역`;
+      $('ride-again').onclick = showRide;
+      $('undo-end').hidden = won || !undos;
+      $('undo-end').textContent = `되돌리기 (${undos}번 남음)`;
+      $('share-ride').hidden = !won;
+      $('share-ride').textContent = '친구에게 자랑하기';
+      $('share-ride').onclick = () => share($('share-ride'), `조아용 경전철 태우기\n${lap ? `${lap + 1}바퀴째, ` : ''}${station.name}역까지 왔어용! (${n % STATIONS.length + 1} / ${STATIONS.length})\n너는 어디까지 갈 수 있어용?\n`);
+      setTimeout(() => {
+        if (!alive()) return;
+        $('ride-end').hidden = false;
+        $('ride-again').focus({ preventScroll: true });
+      }, won ? 700 : 300);
+    };
+    const undo = () => {
+      line = line.then(() => {
+        if (!alive() || !undos || !past.length) return;
+        undos--;
+        ride = past.pop();
+        $('ride-end').hidden = true;
+        tip('');
+        lay();
+      });
+    };
+
+    $('ride-count').textContent = `${lap ? `${lap + 1}바퀴 ` : ''}${n % STATIONS.length + 1} / ${STATIONS.length}역`;
+    $('ride-name').textContent = `${station.name}역`;
+    plaza.style.setProperty('--tall', 60 + stage.rows * CELL);
+    $('plaza-floor').replaceChildren(...Array.from({ length: stage.cols * stage.rows }, (_, i) => {
+      const spot = document.createElement('i');
+      if (!stage.spots.has(i)) spot.className = 'wall';
+      spot.style.cssText = `width: ${BALL}cqw; translate: ${css(spotAt(i)).translate}`;
+      return spot;
+    }));
+    plaza.querySelectorAll('.rider, .bit').forEach(element => element.remove());
+    plaza.append(...riders.values());
+    $('undo').onclick = $('undo-end').onclick = undo;
+    $('restart').onclick = showRide;
+    $('ride-end').hidden = true;
+    preload('train', 'plum');
+    tip(n ? '' : '왼쪽 팻말의 조아용 셋을 찾아 눌러용. 다른 조아용은 의자 다섯 개에서 기다려용.');
+    if (n === 5) tip('물음표는 길이 열리면 누구인지 보여용.');
+    setSky([1, 1, 1, 1, 1, 5, 6, 6, 7, 7, 8, 8, 8, 8, 8][n % STATIONS.length]);
+    lay();
+    show('ride');
+  };
+
   const showSound = () => {
     const { quiet } = load();
     document.querySelectorAll('.sound').forEach(button => {
@@ -986,6 +1318,8 @@ if (typeof document !== 'undefined') {
     if (hash === 'more') return showMore();
     if (hash === 'album') return showAlbum();
     if (hash === 'match') return showMatch();
+    if (hash === 'card') return showCard();
+    if (hash === 'ride') return showRide();
     const [, game, rival] = /^(merge|stairs)(?:-(\d{1,6}))?$/.exec(hash) || [];
     if (game) return (game === 'merge' ? showMerge : showStairs)(Number(rival) || 0);
     if (QUESTIONS[hash - 1] && answers.length >= hash - 1) return showQuestion(hash - 1);

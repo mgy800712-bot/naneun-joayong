@@ -5,8 +5,8 @@ const fs = require('node:fs');
 const vm = require('node:vm');
 
 const read = name => fs.readFileSync(`${__dirname}/${name}`, 'utf8');
-const { NEWS, QUESTIONS, RESULTS, PLACES, BALLS, ALBUM, SIZES, DEPTH, SMALL, CANDY, STAR, FULL, TRIES, pick, quizOf, moreOf, spotOf, newGame, nextOf, drop, tick, CLIMB, SEASONS, POWER, paceOf, turnsAt } = vm.runInNewContext(
-  `${read('content.js')}\n${read('quiz.js')}\n({ NEWS, QUESTIONS, RESULTS, PLACES, BALLS, ALBUM, SIZES, DEPTH, SMALL, CANDY, STAR, FULL, TRIES, pick, quizOf, moreOf, spotOf, newGame, nextOf, drop, tick, CLIMB, SEASONS, POWER, paceOf, turnsAt })`);
+const { NEWS, QUESTIONS, RESULTS, PLACES, BALLS, ALBUM, SIZES, DEPTH, SMALL, CANDY, STAR, FULL, TRIES, pick, quizOf, moreOf, cardsOf, CHEERS, STATIONS, STAGES, SEATS, CAR, stageOf, rideOf, freeOf, send, stuck, spotOf, newGame, nextOf, drop, tick, CLIMB, SEASONS, POWER, paceOf, turnsAt } = vm.runInNewContext(
+  `${read('content.js')}\n${read('quiz.js')}\n({ NEWS, QUESTIONS, RESULTS, PLACES, BALLS, ALBUM, SIZES, DEPTH, SMALL, CANDY, STAR, FULL, TRIES, pick, quizOf, moreOf, cardsOf, CHEERS, STATIONS, STAGES, SEATS, CAR, stageOf, rideOf, freeOf, send, stuck, spotOf, newGame, nextOf, drop, tick, CLIMB, SEASONS, POWER, paceOf, turnsAt })`);
 
 for (const axis of [0, 1, 2]) {
   assert.equal(QUESTIONS.filter(q => q.axis === axis).length, 3, `갈래 ${axis} 질문은 3개여야 해용`);
@@ -109,6 +109,45 @@ assert(!turnsAt(3, 3, 0) && turnsAt(4, 1, 0) && turnsAt(4, 6, 0.99), '처음 세
   };
   const ends = [1.5, 2.5, 3.5].map(reach);
   assert(ends[0] >= 60 && ends[0] < ends[1] && ends[1] < ends[2] && ends[2] < 600, `계단 오르기가 너무 쉽거나 어려워용: ${ends}`);
+}
+for (const { id } of ALBUM) assert(CHEERS[id], `${id}: 오늘의 조아용에 적을 응원 한마디가 없어용`);
+for (let day = 20800; day < 20800 + 64; day += 16) {
+  const friends = [];
+  for (let d = day; d < day + 16; d++) {
+    const cards = cardsOf(d);
+    const quiz = [...quizOf(d), ...quizOf(d + 1)].map(({ place }) => place);
+    assert(cards.length === 3 && cards.every(({ friend, place }) => friend && place.link && place.hint && !quiz.includes(place)), `${d}일째 카드가 이상하거나 문제의 답을 미리 알려 줘용`);
+    friends.push(...cards.map(({ friend }) => friend.id));
+  }
+  assert.equal(new Set(friends).size, 48, '16일 동안 같은 조아용이 카드에 두 번 나오면 안 돼용');
+}
+assert.equal(STATIONS.length, STAGES.length, '역과 판의 수가 달라용');
+for (const station of STATIONS) assert(spotOf(station).link?.startsWith('https://') && spotOf(station).hint, `${station.name}역: 가까운 곳의 주소나 소개가 없어용`);
+{
+  // 정답대로 하면 모든 판이 풀리는지, 아무나 눌러도 되는 판에서 살펴야 하는 판으로 어려워지는지 본다
+  let seed = 7;
+  const random = count => (seed = seed * 48271 % 2147483647) % count;
+  const wins = [];
+  for (let n = 0; n < 45; n++) {
+    const stage = stageOf(n);
+    const ride = rideOf(stage);
+    assert(stage.spots.size % CAR === 0 && stage.answer.every(rider => !stuck(ride) && send(ride, rider)) && ride.left.size === 0 && ride.train === stage.trains.length, `${n + 1}번째 판이 안 풀려용`);
+    if (n >= STAGES.length) continue;
+    let won = 0;
+    for (let t = 0; t < 40; t++) {
+      const game = rideOf(stage);
+      while (game.left.size && !stuck(game)) {
+        const free = freeOf(game);
+        const good = free.filter(rider => game.kinds[rider] === game.trains[game.train]);
+        const pool = good.length ? good : free;
+        send(game, pool[random(pool.length)]);
+        assert(game.seats.length === SEATS && game.aboard.length < CAR, '의자나 열차에 너무 많이 탔어용');
+      }
+      won += !game.left.size;
+    }
+    wins.push(won);
+  }
+  assert(wins[0] === 40 && wins[1] >= 32 && wins.slice(-4).every(won => won < 24), `경전철 태우기가 너무 쉽거나 어려워용: ${wins}`);
 }
 // 파일을 고치면 꼬리표도 바뀌어야, 전에 온 사람의 브라우저가 옛 파일을 섞어 쓰지 않는다.
 for (const file of ['content.js', 'quiz.js']) {

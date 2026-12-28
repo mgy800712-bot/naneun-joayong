@@ -88,7 +88,7 @@ button:active, .button:active { translate: 0 3px; box-shadow: 0 1px 0 rgb(23 56 
 .ground { margin-top: auto; padding: 56px 22px calc(18px + env(safe-area-inset-bottom)); }
 
 #start { text-align: center; }
-/* 단추 다섯 개가 내리지 않아도 보이게 위쪽을 짧게 둔다 */
+/* 단추 일곱 개가 내리지 않아도 보이게 위쪽을 짧게 둔다 */
 #start header { padding: 4dvh 14px 0; }
 #start h1 { font-size: clamp(34px, 11vw, 50px); line-height: 1.12; }
 #start header p { margin-top: 6px; font-size: clamp(14px, 4.3vw, 18px); line-height: 1.45; }
@@ -128,10 +128,14 @@ body.night :is(#ask:not(.quiz) .words, #previous) { color: var(--paper); }
 .shot.stairs { background-image: url(bg/thumb-stairs.webp); }
 .shot.merge { background-image: url(bg/thumb-merge.webp); }
 .shot.match { background-image: url(bg/thumb-match.webp); }
-.shot.quiz { background-image: url(bg/thumb-quiz.webp); }
+.shot.quiz { background: url(bg/thumb-quiz.webp) right / cover; }
+.shot.card { background: url(bg/card-back.webp) 10% 50% / auto 78% no-repeat, url(bg/village-day.webp) center 78% / cover; }
+.shot.train { background: url(bg/train.webp) 150% 90% / 78% auto no-repeat, url(bg/day-tall.webp) center 66% / cover; }
 .pair { display: flex; gap: 13px; }
 :is(.pair, .games) > * { flex: 1; padding-inline: 4px; font-size: clamp(16px, 4.8vw, 19px); }
-.games { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.games { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+.games > .thumb { font-size: clamp(14px, 4.1vw, 18px); white-space: nowrap; }
+.games .shot { aspect-ratio: 5 / 4; }
 .games > * { padding-block: 12px; }
 .quiz #choices { grid-template-columns: 1fr 1fr; }
 .quiz #choices .shot { aspect-ratio: 10 / 7; }
@@ -141,7 +145,7 @@ body.night :is(#ask:not(.quiz) .words, #previous) { color: var(--paper); }
 #choices { display: grid; gap: 13px; }
 #previous { display: block; width: fit-content; margin: 14px auto 0; padding: 8px 16px; color: var(--ink); }
 
-:is(#result, #found, #today, #album, #match) header { padding: 18px 22px 0; text-align: center; }
+:is(#result, #found, #today, #album, #match, #card) header { padding: 18px 22px 0; text-align: center; }
 .name { font-size: clamp(38px, 11.4vw, 50px); line-height: 1.15; }
 .say {
   position: relative; width: fit-content; margin: 14px auto 0; padding: 9px 20px; font-size: 21px;
@@ -149,7 +153,7 @@ body.night :is(#ask:not(.quiz) .words, #previous) { color: var(--paper); }
 }
 .say::after { content: ''; position: absolute; left: 50%; bottom: -9px; translate: -50% 0; border: 10px solid transparent; border-top-color: var(--paper); border-bottom: 0; }
 .picture { display: block; width: 100%; aspect-ratio: 830 / 552; margin: 8px 0 -40px; position: relative; z-index: 1; }
-:is(#result, #found) .ground { margin-top: 0; flex: 1; }
+:is(#result, #found, #card.picked) .ground { margin-top: 0; flex: 1; }
 .sheet { padding: 22px 20px; border-radius: 22px; background: var(--paper); color: var(--ink); }
 .place { display: flex; justify-content: space-between; align-items: center; margin-top: 4px; font-size: 25px; gap: 10px; color: var(--ink); text-decoration: none; }
 .place::after { content: '알아보기'; flex: none; padding: 5px 12px; border-radius: 99px; background: var(--horn); font-size: 15px; }
@@ -174,27 +178,35 @@ body.night :is(#ask:not(.quiz) .words, #previous) { color: var(--paper); }
 #match .name { font-size: clamp(30px, 9vw, 40px); }
 #match .ground { padding-top: 0; }
 #match .sheet { display: grid; align-content: center; min-height: 130px; padding-block: 12px; }
-body:is(.night, .snow) :is(#found, #match, #merge, #stairs) :is(header, .credit, .ground, #stairs-count) { color: var(--paper); }
-#cards {
+body:is(.night, .snow) :is(#found, #match, #merge, #stairs, #ride) :is(header, .credit, .ground, #stairs-count) { color: var(--paper); }
+/* 오늘의 조아용: 카드 세 장 가운데 하나 */
+#card:not(.picked) :is(.picture, .sheet, #share-card), #card.picked #deck { display: none; }
+#deck { grid-template-columns: repeat(3, 1fr); margin-top: auto; }
+#card .shot { aspect-ratio: 10 / 5; margin: 6px 0 8px; border-radius: 12px; }
+#card .say { text-wrap: balance; }
+#card h3 { margin-top: 0; }
+#card small { display: block; margin-top: 8px; font-size: 14px; }
+#cards, #deck {
   --coin: url(bg/coin.webp) center / contain no-repeat; --plum: url(bg/plum.webp) center / contain no-repeat;
-  container-type: inline-size; position: relative; display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; width: min(100% - 28px, 48dvh); margin: 14px auto; }
-#cards button { position: relative; display: grid; place-items: center; aspect-ratio: 1; padding: 0; border-radius: 8%; background: url(bg/card-front.webp) center / 100% 100% no-repeat; }
-#cards img { width: 125%; }
+  container-type: inline-size; position: relative; display: grid; gap: 8px; width: min(100% - 28px, 48dvh); margin: 14px auto; }
+#cards { grid-template-columns: repeat(4, 1fr); }
+#cards button, #deck button { position: relative; display: grid; place-items: center; aspect-ratio: 1; padding: 0; border-radius: 8%; background: url(bg/card-front.webp) center / 100% 100% no-repeat; }
+:is(#cards, #deck) img { width: 125%; }
 /* 조아용 그림은 그대로 두고, 위에 덮은 뚜껑만 돌아가며 열린다 */
-#cards button::before {
+:is(#cards, #deck) button::before {
   content: ''; position: absolute; inset: 0; z-index: 1; background: url(bg/card-back.webp) center / 100% 100% no-repeat; transition: rotate .2s;
 }
-#cards .open::before { rotate: y 90deg; }
+:is(#cards, #deck) .open::before { rotate: y 90deg; }
 #cards .found { box-shadow: 0 0 0 3px var(--horn); }
 
 /* 조아용 합치기. 길이는 모두 통 너비에 견준 값(cqw)이라 화면이 작아도 규칙이 같다. 24와 110은 quiz.js 의 HANG 두 배와 DEPTH */
 #merge { --wide: min(100% - 36px, (100dvh - 214px) / 1.34); align-items: center; }
 #merge > * { width: var(--wide); }
-:is(#merge, #stairs) header { display: grid; align-items: center; gap: 8px; }
+:is(#merge, #stairs, #ride) header { display: grid; align-items: center; gap: 8px; }
 #merge header { grid-template-columns: 1fr auto 1fr auto; height: 62px; }
-:is(#merge, #stairs) header p { line-height: 1.15; font-size: 13px; white-space: nowrap; }
+:is(#merge, #stairs, #ride) header p { line-height: 1.15; font-size: 13px; white-space: nowrap; }
 #merge header b { display: block; font: 400 27px/1 Jua, sans-serif; }
-:is(#merge, #stairs) h2 { font-size: clamp(15px, 5.3vw, 20px); }
+:is(#merge, #stairs, #ride) h2 { font-size: clamp(15px, 5.3vw, 20px); }
 .sound { width: 40px; padding: 6px 0; border-radius: 12px; font-size: 18px; }
 #next-ball { justify-self: end; width: 44px; height: 44px; }
 :is(#next-ball, #guest-ball) { container-type: inline-size; position: relative; }
@@ -240,7 +252,7 @@ body.night #box::before { background: var(--paper); }
 @keyframes points { to { translate: -50% -220%; opacity: 0; } }
 .reveal { position: absolute; z-index: 2; translate: -50% 0; display: grid; justify-items: center; gap: 6px; font: 400 7cqw/1.25 Jua, sans-serif; white-space: pre; text-align: center; color: var(--ink); -webkit-text-stroke: 6px #fff; paint-order: stroke fill; pointer-events: none; animation: reveal 1.3s both; }
 #box .reveal .ball { position: relative; width: 44cqw; -webkit-text-stroke: 0; }
-:is(#box, #cards) .bit { width: 6cqw; height: 6cqw; margin: -3cqw; }
+:is(#box, #cards, #deck, #plaza) .bit { width: 6cqw; height: 6cqw; margin: -3cqw; }
 .crown { display: block; width: 84px; margin: 0 auto 8px; }
 @keyframes reveal { 0% { scale: 0; } 15% { scale: 1.12; } 22%, 80% { scale: 1; opacity: 1; } 100% { scale: 1; opacity: 0; } }
 #chain { display: grid; grid-template-columns: repeat(11, 1fr); gap: 3px; margin: 28px 0 10px; }
@@ -257,8 +269,8 @@ section > .end { width: min(300px, 86%); }
 
 /* 조아용 계단 오르기. 한 칸은 quiz.js 의 lay·look 에서 가로 12, 세로 10.5(cqw). 조아용은 가만히 있고 계단이 내려온다 */
 #stairs { height: 100dvh; min-height: 480px; padding: 0 10px; }
-#stairs header { grid-template-columns: 1fr auto 1fr; height: 56px; }
-#stairs .sound { justify-self: end; }
+:is(#stairs, #ride) header { grid-template-columns: 1fr auto 1fr; height: 56px; }
+:is(#stairs, #ride) .sound { justify-self: end; }
 #bar { height: 16px; border: 3px solid var(--ink); border-radius: 99px; background: var(--paper); overflow: hidden; }
 #gauge { height: 100%; background: var(--hill-deep); transform-origin: left; }
 #gauge.low { background: #e0483e; }
@@ -287,6 +299,36 @@ body.snow #stairs-count { -webkit-text-stroke-color: #1d285e; }
 #stairs-end .place { margin-top: 12px; text-align: left; font-size: 21px; }
 #stairs-hint { text-align: left; font-size: 15px; line-height: 1.4; }
 
+/* 경전철 태우기. 길이는 모두 #plaza 너비에 견준 값(cqw)이고 quiz.js 의 spotAt·seatAt·carAt 과 맞는다. --tall 은 역마다 다른 세로 길이 */
+#ride { padding: 0 10px; overflow: clip; }
+#plaza { container-type: inline-size; position: relative; width: min(100%, max(240px, (100dvh - 178px) * 100 / var(--tall))); aspect-ratio: 100 / var(--tall); margin: 0 auto; }
+#plaza::before { content: ''; position: absolute; inset: 31cqw -50vw auto; height: 1.6cqw; border-block: .5cqw solid var(--ink); background: var(--paper); }
+#ride-train { position: absolute; left: 30cqw; top: 0; width: 56cqw; }
+.sign { position: absolute; top: 1cqw; width: 23cqw; padding: 1cqw 0 1.5cqw; border-radius: 3cqw; background: var(--paper); box-shadow: 0 0 0 .7cqw var(--ink); color: var(--ink); font: 400 4.2cqw/1.3 Jua, sans-serif; text-align: center; }
+.sign .ball { position: relative; display: block; width: 17cqw; margin: auto; }
+.sign.next { left: auto; right: 0; top: 8cqw; width: 12cqw; font-size: 3.2cqw; }
+.sign.next .ball { width: 9cqw; }
+#seats i { position: absolute; top: 45cqw; width: 12.5cqw; aspect-ratio: 1; border: .6cqw dashed var(--ink); border-radius: 50%; background: rgb(255 253 244 / .8); translate: -50% -50%; }
+#plaza-floor { position: absolute; inset: 55cqw 0 0; border-radius: 4cqw; background: rgb(255 253 244 / .72); }
+#plaza-floor i { position: absolute; top: -55cqw; left: 0; aspect-ratio: 1; border-radius: 50%; background: rgb(23 56 46 / .07); }
+#plaza-floor .wall { border-radius: 22%; background: url(bg/plum.webp) center / 74% no-repeat, #8fbf6a; box-shadow: inset 0 0 0 .7cqw var(--ink); }
+#plaza .rider { position: absolute; left: 0; top: 0; width: var(--size); aspect-ratio: 1; padding: 0; border-radius: 50%; background: none; box-shadow: none; touch-action: manipulation; transition: translate .2s, scale .2s; }
+.rider .ball { position: relative; display: block; width: 100%; scale: .86; }
+.rider.free { z-index: 1; }
+.rider.free .ball { scale: 1; box-shadow: inset 0 0 0 2px var(--ink), 0 0 0 .8cqw #fff, 0 1.4cqw 0 .6cqw rgb(23 56 46 / .35); }
+.rider.masked .ball { background: var(--paper) !important; }
+.rider.masked .ball img { display: none; }
+.rider.masked .ball::after { content: '?'; position: absolute; inset: 0; display: grid; place-items: center; font: 400 7cqw/1 Jua, sans-serif; color: var(--ink); }
+#ride .ground { margin: auto 0 0; padding: 6px 0 10px; }
+#ride-tip { min-height: 24px; font-size: 15px; line-height: 1.45; text-align: center; }
+#ride .pair { margin-top: 4px; gap: 8px; }
+#ride .pair > * { padding-block: 10px; font-size: 16px; }
+button:disabled { opacity: .55; cursor: default; }
+#ride .credit { margin-top: 6px; }
+#ride .end { left: 50%; translate: -50% 0; top: 14dvh; }
+#ride-place { margin-top: 10px; text-align: left; font-size: 21px; }
+#ride-hint { text-align: left; font-size: 15px; line-height: 1.4; }
+
 .credit { margin-top: 12px; font-size: 13px; text-align: center; }
 
 @media (prefers-reduced-motion: reduce) { :root, body, #scene div, #ask .words, #cards button::before, #world, #scene, .stair.gone { transition: none; } .ring, .points, .reveal, :is(.danger, .parade) #well, .stamps .new { animation: none; } }
@@ -304,9 +346,11 @@ body.snow #stairs-count { -webkit-text-stroke-color: #1d285e; }
       <div class="actions">
         <a class="button main thumb" href="#1"><span class="shot day"><img src="img/tteona.png" alt="" style="left: 18%; bottom: 4%; width: 30%"><img src="img/sajin.png" alt="" style="left: 50%; bottom: 4%; width: 30%"><img src="img/daldeongi.png" alt="" style="left: 82%; bottom: 4%; width: 30%"></span>시작해용</a>
         <div class="games">
+          <a class="button thumb" href="#card"><span class="shot card"><img src="img/bokjumeoni.png" alt="" style="left: 67%; bottom: 2%; width: 78%"></span>오늘의 조아용</a>
+          <a class="button thumb" href="#ride"><span class="shot train"><img src="img/noripark.png" alt="" style="left: 25%; bottom: 1%; width: 62%"></span>경전철 태우기</a>
+          <a class="button thumb" href="#merge"><span class="shot merge"><img src="img/tube.png" alt="" style="left: 54%; bottom: 1%; width: 76%"></span>조아용 합치기</a>
           <a class="button thumb" href="#stairs"><span class="shot stairs"><img src="img/subak.png" alt="" style="left: 51%; bottom: 31%; width: 56%"></span>계단 오르기</a>
-          <a class="button thumb" href="#merge"><span class="shot merge"><img src="img/tube.png" alt="" style="left: 54%; bottom: 1%; width: 66%"></span>조아용 합치기</a>
-          <a class="button thumb" href="#match"><span class="shot match"><img src="img/minsokchon.png" alt="" style="left: 68%; bottom: 24%; width: 43%"></span>조아용 짝 맞추기</a>
+          <a class="button thumb" href="#match"><span class="shot match"><img src="img/minsokchon.png" alt="" style="left: 68%; bottom: 24%; width: 43%"></span>짝 맞추기</a>
           <a class="button thumb" href="#quiz"><span class="shot quiz"><img src="img/hyuyang.png" alt="" style="left: 29%; bottom: 1%; width: 60%"></span>여기 어디용?</a>
         </div>
       </div>
@@ -476,6 +520,63 @@ body.snow #stairs-count { -webkit-text-stroke-color: #1d285e; }
     </div>
   </section>
 
+  <section id="card" hidden>
+    <header>
+      <p id="card-who"></p>
+      <h2 id="card-name" class="name" tabindex="-1"></h2>
+      <p id="card-say" class="say"></p>
+    </header>
+    <div id="deck"></div>
+    <img id="card-picture" class="picture" alt="">
+    <div class="ground">
+      <div class="sheet">
+        <h3>오늘 여기 어때용?</h3>
+        <span id="card-shot" class="shot"></span>
+        <a id="card-place" class="place" target="_blank"></a>
+        <p id="card-hint"></p>
+        <small>가기 전에 여는 날을 확인해 줘용. 새 카드는 내일 또 나와용.</small>
+      </div>
+      <div class="actions">
+        <button id="share-card" class="main"></button>
+        <a class="button" href="#">처음으로</a>
+      </div>
+      <p class="credit">조아용 그림: 용인특례시 (공공누리 제4유형)<br>배경·카드·장소 그림: AI(Gemini)로 제작</p>
+    </div>
+  </section>
+
+  <section id="ride" hidden>
+    <header>
+      <p><span id="ride-count"></span><br><span id="ride-left"></span></p>
+      <h2 id="ride-name" tabindex="-1"></h2>
+      <button class="sound"></button>
+    </header>
+    <div id="plaza" role="group">
+      <p class="sign">이번 열차<span id="ride-now"></span></p>
+      <p class="sign next">다음<span id="ride-next"></span></p>
+      <img id="ride-train" src="bg/train.webp" alt="">
+      <div id="seats" aria-hidden="true"><i style="left: 21cqw"></i><i style="left: 35.5cqw"></i><i style="left: 50cqw"></i><i style="left: 64.5cqw"></i><i style="left: 79cqw"></i></div>
+      <div id="plaza-floor" aria-hidden="true"></div>
+    </div>
+    <div class="ground">
+      <p id="ride-tip" aria-live="polite"></p>
+      <div class="pair">
+        <button id="undo"></button>
+        <button id="restart">다시 하기</button>
+        <a class="button" href="#">처음으로</a>
+      </div>
+      <p class="credit">조아용 그림: 용인특례시 (공공누리 제4유형)<br>배경·경전철 그림: AI(Gemini)로 제작</p>
+    </div>
+    <div id="ride-end" class="end" hidden>
+      <h3 id="ride-result"></h3>
+      <p id="ride-who"></p>
+      <a id="ride-place" class="place" target="_blank"></a>
+      <p id="ride-hint"></p>
+      <button id="undo-end"></button>
+      <button id="ride-again" class="main"></button>
+      <button id="share-ride"></button>
+    </div>
+  </section>
+
   <section id="album" hidden>
     <header>
       <h2 class="name" tabindex="-1">조아용 도감</h2>
@@ -491,7 +592,7 @@ body.snow #stairs-count { -webkit-text-stroke-color: #1d285e; }
     </div>
   </section>
 </main>
-<script src="content.js?v=01379ad9"></script>
-<script src="quiz.js?v=587fa27b"></script>
+<script src="content.js?v=af82a409"></script>
+<script src="quiz.js?v=c30f144f"></script>
 </body>
 </html>
