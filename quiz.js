@@ -1303,15 +1303,24 @@ if (typeof document !== 'undefined') {
     const state = load();
     save({ ...state, trip: at ? { ...state.trip, at } : undefined });
   };
-  const drawRoute = (box, stamps) => {
-    box.ariaLabel = `도장 ${TRIP.length}개 중 ${stamps}개`;
-    box.replaceChildren(...TRIP.map(({ name, stamp }, i) => {
+  // 도장은 지도의 빈 자리에 찍히고, 길동무는 마지막 도장 옆에 서 있다
+  const drawMap = (box, stamps, mate) => {
+    const spot = ([left, top]) => ({ left: `${left}%`, top: `${top}%` });
+    box.ariaLabel = `용인 지도, 도장 ${TRIP.length}개 중 ${stamps}개`;
+    box.replaceChildren(...TRIP.map(({ name, stamp, road }, i) => {
       const item = document.createElement('li');
       item.textContent = name;
       item.style.setProperty('--stamp', `url(bg/${stamp}.webp)`);
+      Object.assign(item.style, spot(road.at(-1)));
       item.className = i < stamps ? 'done' : i === stamps ? 'next' : '';
       return item;
     }));
+    if (!mate) return;
+    const walker = Object.assign(new Image(), { src: `img/${mate}.png`, alt: '', className: 'walker' });
+    const { road } = TRIP[stamps - 1];
+    Object.assign(walker.style, spot(road.at(-1)));
+    box.append(walker);
+    return () => !calm && walker.animate(road.map(spot), 1200);
   };
   const showTrip = () => {
     const { trip } = load();
@@ -1380,17 +1389,17 @@ if (typeof document !== 'undefined') {
       return { card: showCard, ride: showRide, match: showMatch, stairs: way => showStairs(0, way), merge: way => showMerge(0, way) }[game]({ leg, mate, win, lose });
     }
     // 첫 지도이거나 한 곳에 도착한 화면
-    const { place, title, link, picture, fact, sky } = leg ?? { ...TRIP[0], fact: '게임 한 판에 한 곳씩, 5분이면 돼용. 중간에 나가도 이어서 할 수 있어용.' };
+    const { place, title, link, fact, sky } = leg ?? { ...TRIP[0], fact: '게임 한 판에 한 곳씩, 5분이면 돼용. 중간에 나가도 이어서 할 수 있어용.' };
     const spot = PLACES.find(({ name }) => name === place);
     const friend = leg && friendOf(leg.friend ?? mate);
     const next = LEGS[i + 1];
     setSky(sky);
     $('trip-who').textContent = !leg ? '나는 어떤 조아용?' : leg.game === 'quiz' ? `${marks.length}문제 중 ${marks.filter(Boolean).length}개 맞혔어용` : `${i + 1}번째 도장을 받았어용`;
     $('trip-name').textContent = !leg ? '용인 한 바퀴' : leg.friend ? `${friend.name}을 만났어용` : `${friend.name}이 같이 가용`;
-    drawRoute($('trip-route'), i + 1);
-    $('trip-route').children[i]?.classList.add('new');
-    $('trip-shot').style.backgroundImage = `url("${picture ?? `place/${place}.webp`}")`;
-    $('trip-shot').replaceChildren(...[friend?.id, mate].filter((id, j, ids) => id && ids.indexOf(id) === j).map(id => Object.assign(new Image(), { src: `img/${id}.png`, alt: '' })));
+    const walk = drawMap($('trip-map'), i + 1, mate);
+    $('trip-map').children[i]?.classList.add('new');
+    $('trip-friend').hidden = !leg;
+    if (leg) $('trip-friend').src = `img/${friend.id}.png`;
     $('trip-place').hidden = !leg;
     $('trip-place').textContent = title ?? place;
     $('trip-place').href = link ?? spot.link;
@@ -1403,6 +1412,7 @@ if (typeof document !== 'undefined') {
     };
     $('trip-again').hidden = !leg;
     show('trip');
+    walk?.();
     if (leg) beep(523, 0.16, 0.35);
   };
 
@@ -1419,7 +1429,7 @@ if (typeof document !== 'undefined') {
     $('place').textContent = result.place;
     $('place').href = result.link;
     $('result-trip').hidden = !mine;
-    drawRoute($('result-route'), TRIP.length);
+    if (mine) drawMap($('result-map'), TRIP.length, trip.mate);
     $('retry').textContent = mine ? '한 바퀴 더 돌아용' : '나도 해 볼래용';
     $('share').textContent = '결과 자랑하기';
     $('share').onclick = () => share($('share'),

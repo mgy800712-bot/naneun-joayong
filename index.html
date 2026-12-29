@@ -177,24 +177,23 @@ body.night :is(#ask:not(.quiz) .words, #previous) { color: var(--paper); }
 #friends li[aria-label] { opacity: .8; font-size: 30px; color: rgb(194 69 61 / .7); }
 #friends img { width: 100%; aspect-ratio: 830 / 552; }
 
-/* 용인 한 바퀴: 도장을 찍어 가는 지도 */
-.route { isolation: isolate; display: grid; grid-template-columns: repeat(6, 1fr); padding: 0; list-style: none; font: 400 clamp(12px, 3.5vw, 14px)/1.2 Jua, sans-serif; text-align: center; white-space: nowrap; }
-.route li { position: relative; color: rgb(23 56 46 / .6); }
-.route li::before { content: ''; display: block; box-sizing: border-box; width: 40px; height: 40px; margin: 0 auto 4px; border: 2px dashed rgb(23 56 46 / .35); border-radius: 50%; background: var(--paper); }
-.route li + li::after { content: ''; position: absolute; z-index: -1; top: 19px; right: 50%; width: 100%; border-top: 3px dotted rgb(23 56 46 / .35); }
-.route .done { color: var(--ink); }
-.route .done::before { border: 0; background: var(--stamp) center / contain no-repeat; rotate: -9deg; }
-.route .done + .done::after { border-top: 3px solid var(--horn); }
-.route .next { color: var(--ink); }
-.route .next::before { border: 3px solid var(--horn); }
-.route .new::before { animation: stamp .35s .25s cubic-bezier(.5, 0, .9, .6) backwards; }
+/* 용인 한 바퀴: 도장을 찍어 가는 지도. 도장 자리(road)는 content.js 에 있다 */
+.map { container-type: inline-size; position: relative; aspect-ratio: 960 / 604; margin: 0 auto 10px; padding: 0; border-radius: 14px; background: #eef0cf url(bg/map.webp) center / 100% 100%; list-style: none; }
+.map li { position: absolute; display: grid; justify-items: center; translate: -50% -6.3cqw; font: 400 max(11px, 4cqw)/1.1 Jua, sans-serif; white-space: nowrap; color: #6d5a45; -webkit-text-stroke: 3px #fffaea; paint-order: stroke fill; }
+.map li::before { content: ''; width: 12.6cqw; height: 12.6cqw; border-radius: 50%; }
+.map .done { color: var(--ink); }
+.map .done::before { background: var(--stamp) center / contain no-repeat; rotate: -9deg; }
+.map .next { color: #c2453d; }
+.map .next::before { box-sizing: border-box; border: 3px dashed #c2453d; animation: next 1s ease-in-out infinite alternate; }
+@keyframes next { from { scale: .86; } }
+.map .new::before { animation: stamp .35s 1.15s cubic-bezier(.5, 0, .9, .6) backwards; }
+.map .walker { position: absolute; width: 25%; translate: -8% -82%; }
 #trip .name { font-size: clamp(27px, 8.4vw, 38px); }
 #trip .ground { flex: 1; display: flex; flex-direction: column; margin-top: 0; padding: 12px 18px calc(10px + env(safe-area-inset-bottom)); }
 #trip .sheet { flex: 0 1 auto; padding: 14px 16px; }
-#trip-shot { aspect-ratio: 2; margin: 10px 0 6px; border-radius: 14px; overflow: clip; }
-@media (max-height: 610px) { #trip-shot { aspect-ratio: 3; } .quiz #choices .shot { aspect-ratio: 10 / 4.6; } } /* 카카오톡 안에서 열어도 단추가 화면에 들어오게 */
-#trip-shot img { bottom: 0; left: 80%; width: 42%; }
-#trip-shot img:first-child { left: 20%; }
+#trip .place { margin-top: 10px; }
+#trip-friend { float: left; width: 96px; margin: 6px 4px 0 -8px; }
+@media (max-height: 610px) { #trip .map { width: 82%; } .quiz #choices .shot { aspect-ratio: 10 / 4.6; } } /* 카카오톡 안에서 열어도 단추가 화면에 들어오게 */
 #trip-fact { font-size: 16px; line-height: 1.45; }
 #trip-story { margin: auto 0; padding: 10px 6px; font: 400 18px/1.35 Jua, sans-serif; text-align: center; text-wrap: balance; white-space: pre-line; }
 #trip .links { display: flex; justify-content: center; gap: 24px; margin-top: 10px; font-size: 15px; }
@@ -363,7 +362,7 @@ button:disabled { opacity: .55; cursor: default; }
 
 .credit { margin-top: 12px; font-size: 13px; text-align: center; }
 
-@media (prefers-reduced-motion: reduce) { :root, body, #scene div, #ask .words, #cards button::before, #world, #scene, .stair.gone { transition: none; } .ring, .points, .reveal, :is(.danger, .parade) #well, .stamps .new, .route .new::before { animation: none; } }
+@media (prefers-reduced-motion: reduce) { :root, body, #scene div, #ask .words, #cards button::before, #world, #scene, .stair.gone { transition: none; } .ring, .points, .reveal, :is(.danger, .parade) #well, .stamps .new, .map li::before { animation: none; } }
 </style>
 </head>
 <body>
@@ -397,15 +396,15 @@ button:disabled { opacity: .55; cursor: default; }
     </header>
     <div class="ground">
       <div class="sheet">
-        <ol id="trip-route" class="route"></ol>
-        <span id="trip-shot" class="shot" aria-hidden="true"></span>
+        <ol id="trip-map" class="map"></ol>
+        <img id="trip-friend" alt="">
         <a id="trip-place" class="place" target="_blank"></a>
         <p id="trip-fact"></p>
       </div>
       <p id="trip-story"></p>
       <button id="trip-next" class="main"></button>
       <p class="links"><a href="#">처음으로</a><a id="trip-again" href="#trip">처음부터 다시</a></p>
-      <p class="credit">조아용 그림: 용인특례시 (공공누리 제4유형)<br>배경·도장·장소 그림: AI(Gemini)로 제작</p>
+      <p class="credit">조아용 그림: 용인특례시 (공공누리 제4유형)<br>배경·도장·지도 그림: AI(Gemini)로 제작</p>
     </div>
   </section>
 
@@ -432,7 +431,7 @@ button:disabled { opacity: .55; cursor: default; }
     <div class="ground">
       <div class="sheet">
         <div id="result-trip" hidden>
-          <ol id="result-route" class="route"></ol>
+          <ol id="result-map" class="map"></ol>
         </div>
         <p id="about"></p>
         <h3>오늘 가 볼 곳</h3>
@@ -646,7 +645,7 @@ button:disabled { opacity: .55; cursor: default; }
     </div>
   </section>
 </main>
-<script src="content.js?v=ec086514"></script>
-<script src="quiz.js?v=199c7c7a"></script>
+<script src="content.js?v=a0b9616b"></script>
+<script src="quiz.js?v=e7a6afd3"></script>
 </body>
 </html>
