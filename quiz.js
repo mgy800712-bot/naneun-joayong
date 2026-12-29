@@ -297,6 +297,7 @@ if (typeof document !== 'undefined') {
     $('scene').classList.toggle('park', id === 'merge');
     $('scene').classList.toggle('village', id === 'match' || id === 'card');
     $('scene').classList.toggle('ride', ['found', 'today', 'album'].includes(id) || (id === 'ask' && $('ask').classList.contains('quiz')));
+    $('scene').classList.toggle('station', id === 'ride');
     scrollTo(0, 0);
     $(id).querySelector('[tabindex]').focus({ preventScroll: true });
   };
