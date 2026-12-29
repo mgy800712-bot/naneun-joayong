@@ -1,5 +1,4 @@
-const answers = []; // 질문마다 0(첫째) 또는 1(둘째)
-
+// answers: 질문마다 0(첫째) 또는 1(둘째)
 function pick(answers) {
   const votes = [0, 0, 0];
   answers.forEach((answer, i) => { votes[QUESTIONS[i].axis] += answer; });
@@ -46,6 +45,7 @@ function cardsOf(day) {
   return shuffle(ALBUM, 1 + Math.floor(day / 16)).slice(turn, turn + 3).map((friend, i) => ({ friend, place: places[i].place }));
 }
 
+const friendOf = id => ALBUM.find(friend => friend.id === id);
 // 조아용에 딸린 장소의 소개 글(hint)과 주소(link). 따로 적지 않았으면 장소 맞히기에 있는 것을 쓴다.
 const spotOf = item => ({ ...PLACES.find(({ name }) => name === item.place), ...item });
 const randomSeed = () => 1 + Math.floor(Math.random() * 2147483645);
@@ -281,6 +281,10 @@ function stageOf(n) {
   return { ...stage, masked: shuffle([...spots].filter(rider => !front.includes(rider)), seed + 7).slice(0, masks) };
 }
 
+// 용인 한 바퀴의 걸음들: 첫 지도, 그리고 곳마다 질문, 게임, 도착. 다 걸으면 결과가 나온다.
+const LEGS = [...TRIP, HOME];
+const STEPS = [{ i: -1 }, ...LEGS.flatMap(({ asks, game }, i) => [...asks.map(ask => ({ i, ask })), ...game ? [{ i, game }, { i }] : []])];
+
 if (typeof document !== 'undefined') {
   const $ = id => document.getElementById(id);
 
@@ -313,28 +317,19 @@ if (typeof document !== 'undefined') {
   };
 
   const ask = (count, text, choices, onPick) => {
+    const shown = performance.now();
     $('count').textContent = count;
     $('question').textContent = text;
     $('choices').replaceChildren(...choices.map((choice, i) => {
       const button = document.createElement('button');
       button.textContent = choice;
-      button.onclick = () => onPick(i);
+      button.onclick = () => { if (performance.now() - shown > 350) onPick(i); }; // 앞 화면을 두 번 누른 것이 답이 되지 않게
       return button;
     }));
     show('ask');
   };
 
-  const showQuestion = i => {
-    const question = QUESTIONS[i];
-    setSky(i);
-    $('ask').classList.remove('quiz');
-    $('previous').textContent = '이전으로';
-    $('previous').href = `#${i || ''}`;
-    ask(`${i + 1} / ${QUESTIONS.length}`, question.text, question.choices, value => {
-      answers[i] = value;
-      location.hash = i + 1 < QUESTIONS.length ? i + 2 : pick(answers).id;
-    });
-  };
+  const back = (text, href, onclick = null) => Object.assign($('previous'), { textContent: text, href, onclick });
 
   // 오늘 푼 문제와 모은 조아용은 이 기기에만 남는다. 저장이 막힌 브라우저에서는 화면을 닫을 때까지만 기억한다.
   let saved = {};
@@ -350,6 +345,7 @@ if (typeof document !== 'undefined') {
       climb: saved.climb || 0, // 계단 오르기에서 가장 높이 오른 계단 수
       lucky: saved.lucky || {}, // 오늘의 조아용: 뽑은 날(day), 고른 자리(pick), 이어서 온 날수(days)
       ride: saved.ride || 0, // 경전철 태우기에서 지나온 역의 수
+      trip: { at: 0, answers: [], marks: [], tries: 0, ...saved.trip }, // 용인 한 바퀴: 걸음(STEPS 의 번호), 질문의 답, 열차에서 맞혔는지, 이번 게임을 못 깬 횟수, 길동무(mate)
       quiet: !!saved.quiet,
     };
   };
@@ -358,7 +354,7 @@ if (typeof document !== 'undefined') {
     try { localStorage.setItem('joayong', JSON.stringify(state)); } catch {}
   };
 
-  const drawStamps = (box, marks) => box.replaceChildren(...Array.from({ length: DAILY }, (_, i) => {
+  const drawStamps = (box, marks, total = DAILY) => box.replaceChildren(...Array.from({ length: total }, (_, i) => {
     const slot = document.createElement('i');
     if (i < marks.length) slot.className = marks[i] ? 'right' : 'wrong';
     return slot;
@@ -366,10 +362,10 @@ if (typeof document !== 'undefined') {
 
   // marks 는 이번 표에서 푼 문제들. 풀수록 창밖이 낮, 노을, 밤으로 바뀐다. onAnswer 는 저장을 마치고 다음 화면을 여는 일을 돌려준다.
   let stamping;
-  const askPlace = (count, { place, choices }, marks, onAnswer) => {
+  const askPlace = (count, { place, choices }, marks, onAnswer, total) => {
     setSky(marks.length > 3 ? SKY.length - 1 : marks.length > 1 ? 5 : 0);
     $('ask').classList.add('quiz');
-    drawStamps($('stamps'), marks);
+    drawStamps($('stamps'), marks, total);
     preload(`stamp-${marks.length + 1}`);
     let picked = false;
     ask(count, place.hint, choices.map(({ name }) => name), i => {
@@ -379,7 +375,7 @@ if (typeof document !== 'undefined') {
       const stamped = [...marks, right]; // 저장이 막힌 기기에서는 onAnswer 가 marks 도 늘린다
       const next = onAnswer(right);
       if (!next || !right) return next?.();
-      drawStamps($('stamps'), stamped);
+      drawStamps($('stamps'), stamped, total);
       $('stamps').children[stamped.length - 1].classList.add('new');
       stamping = setTimeout(next, 900);
     });
@@ -397,8 +393,7 @@ if (typeof document !== 'undefined') {
     const { day, marks } = load();
     if (marks.length >= DAILY) return showToday();
     const question = quizOf(day)[marks.length];
-    $('previous').textContent = '처음으로';
-    $('previous').href = '#';
+    back('처음으로', '#');
     askPlace(`여기 어디용? ${marks.length + 1} / ${DAILY}`, question, marks, right => {
       const state = load();
       // 자정이 지났거나 다른 창에서 이미 풀었으면 지금 차례의 문제로 다시
@@ -420,8 +415,7 @@ if (typeof document !== 'undefined') {
     if (marks.length < DAILY) return location.replace('#quiz');
     if (!more.length) more = moreOf(day, randomSeed());
     const question = more.pop();
-    $('previous').textContent = '그만 풀기';
-    $('previous').href = '#quiz';
+    back('그만 풀기', '#quiz');
     askPlace(`더 풀기 ${solved.length + 1}번째`, question, solved.slice(solved.length - solved.length % DAILY), right => {
       solved.push(right);
       return () => showFound(question.place, right);
@@ -489,9 +483,9 @@ if (typeof document !== 'undefined') {
   };
 
   // 오늘의 조아용: 하루 한 장. 카드 세 장은 그날 누구에게나 같고, 무엇을 고르느냐가 다르다.
-  const showCard = () => {
+  const showCard = trip => {
     const { day, lucky } = load();
-    const cards = cardsOf(day);
+    const cards = trip ? shuffle(MATES, randomSeed()).map(id => ({ friend: friendOf(id) })) : cardsOf(day);
     const open = ({ friend, place }, days) => {
       $('card').classList.add('picked');
       $('card-who').textContent = days > 1 ? `${days}일째 이어서 만났어용` : '오늘의 조아용';
@@ -509,12 +503,12 @@ if (typeof document !== 'undefined') {
     };
     $('card').classList.remove('picked');
     setSky(1);
-    if (lucky.day === day) {
+    if (!trip && lucky.day === day) {
       open(cards[lucky.pick], lucky.days);
       return show('card');
     }
-    $('card-who').textContent = '하루에 한 장!';
-    $('card-name').textContent = '오늘의 조아용';
+    $('card-who').textContent = trip ? '누구랑 같이 갈까용?' : '하루에 한 장!';
+    $('card-name').textContent = trip ? '길동무 뽑기' : '오늘의 조아용';
     $('card-say').textContent = '마음이 가는 카드를 골라 봐용';
     preload('coin', 'plum');
     let picked = false;
@@ -528,13 +522,14 @@ if (typeof document !== 'undefined') {
       button.onclick = () => {
         if (picked) return;
         const state = load();
-        if (state.day !== day || state.lucky.day === day) return showCard(); // 자정이 지났거나 다른 창에서 이미 뽑았으면
+        if (!trip && (state.day !== day || state.lucky.day === day)) return showCard(); // 자정이 지났거나 다른 창에서 이미 뽑았으면
         picked = true;
         const days = state.lucky.day === day - 1 ? state.lucky.days + 1 : 1;
-        save({ ...state, lucky: { day, pick, days } });
+        if (!trip) save({ ...state, lucky: { day, pick, days } });
         button.classList.add('open');
         beep(523, 0.16, 0.35);
         burst($('deck'), `${button.offsetLeft + button.offsetWidth / 2}px`, `${button.offsetTop + button.offsetHeight / 2}px`, ['var(--coin)', 'var(--plum)']);
+        if (trip) return trip.win({ mate: card.friend.id });
         stamping = setTimeout(() => {
           open(card, days);
           scrollTo(0, 0);
@@ -558,14 +553,15 @@ if (typeof document !== 'undefined') {
   };
 
   // 짝 맞추기: 짝을 찾을 때마다 하루가 흘러, 여덟 쌍을 다 찾으면 밤이 된다.
-  const showMatch = () => {
+  const showMatch = trip => {
+    const friends = trip ? RESULTS.slice(4) : RESULTS; // 여행에서는 민속촌이 든 네 쌍만
     let open = [];
     let tries = 0;
     let found = 0;
     let start;
     let closing;
 
-    const count = () => { $('match-count').textContent = `${RESULTS.length}쌍 중 ${found}쌍, ${tries}번 뒤집었어용`; };
+    const count = () => { $('match-count').textContent = `${friends.length}쌍 중 ${found}쌍, ${tries}번 뒤집었어용`; };
     const tell = friend => showSpot('match', `${friend.name} 추천!`, friend);
     const close = () => {
       clearTimeout(closing);
@@ -584,7 +580,7 @@ if (typeof document !== 'undefined') {
       $('share-match').hidden = $('again').hidden = false;
     };
 
-    $('cards').replaceChildren(...shuffle([...RESULTS, ...RESULTS], randomSeed()).map((friend, i) => {
+    $('cards').replaceChildren(...shuffle([...friends, ...friends], randomSeed()).map((friend, i) => {
       const card = document.createElement('button');
       const image = new Image();
       image.src = `img/${friend.id}.png`;
@@ -609,13 +605,13 @@ if (typeof document !== 'undefined') {
           });
           open = [];
           found++;
-          setSky(found > 5 ? SKY.length - 1 : found > 2 ? 5 : 0); // 다 찾으면 단추에 마을이 가려지니 밤을 미리 보여 준다
+          if (!trip) setSky(found > 5 ? SKY.length - 1 : found > 2 ? 5 : 0); // 다 찾으면 단추에 마을이 가려지니 밤을 미리 보여 준다
           tell(friend);
         } else {
           closing = setTimeout(close, 900);
         }
         count();
-        if (found === RESULTS.length) finish();
+        if (found === friends.length) trip ? trip.win() : finish();
       };
       return card;
     }));
@@ -653,6 +649,7 @@ if (typeof document !== 'undefined') {
 
   // 도전장: 받은 사람이 열면 보낸 사람의 기록이 목표로 나온다. 기록은 주소에만 담기고 어디에도 모이지 않는다.
   const challenge = (button, game, record, text) => {
+    button.hidden = false;
     button.textContent = '친구에게 도전장 보내기';
     button.onclick = () => share(button, `${text}\n나를 이겨 봐용!\n`, `${location.origin}${location.pathname}#${game}-${record}`);
   };
@@ -692,7 +689,7 @@ if (typeof document !== 'undefined') {
   };
 
   let playing; // 지금 하는 판. 새 판을 열면 앞의 것은 저절로 멎는다.
-  const showMerge = rival => {
+  const showMerge = (rival, trip) => { // 여행에서는 손님 한 명을 태우면 끝난다
     const box = $('box');
     const game = playing = newGame();
     const { points: record } = load();
@@ -746,7 +743,7 @@ if (typeof document !== 'undefined') {
       const state = load();
       if (game.score > state.points) save({ ...state, points: game.score }); // 도중에 나가도 남게
       $('merge-score').textContent = game.score.toLocaleString();
-      $('merge-best').textContent = rival ? `친구 ${rival.toLocaleString()}` : `최고 ${Math.max(record, game.score).toLocaleString()}`;
+      $('merge-best').textContent = trip ? '손님 1명 태우기' : rival ? `친구 ${rival.toLocaleString()}` : `최고 ${Math.max(record, game.score).toLocaleString()}`;
       if (beaten || game.score <= rival) return;
       beaten = true;
       reveal('친구를 이겼어용!');
@@ -762,7 +759,7 @@ if (typeof document !== 'undefined') {
       $('guest-left').textContent = `${order.left}번 남음`;
       $('guest').classList.toggle('low', order.left < 4);
     };
-    const sky = () => setSky(game.parade > 0 || game.top >= NIGHT ? SKY.length - 1 : game.top >= SMALL ? 5 : 0);
+    const sky = () => setSky(trip || game.parade > 0 || game.top >= NIGHT ? SKY.length - 1 : game.top >= SMALL ? 5 : 0);
     const chain = () => $('chain').replaceChildren(...BALLS.map(({ color }, level) => {
       if (level <= game.top || level === BALLS.length - 1) return ballOf(level);
       const ball = document.createElement('div');
@@ -815,8 +812,9 @@ if (typeof document !== 'undefined') {
       if (level > SMALL && !calm) box.animate([{ translate: '0 0' }, { translate: '5px 3px' }, { translate: '-4px -2px' }, { translate: '0 0' }], 180);
       if (fresh) grow(level);
       if (served) {
-        tell(`${BALLS[level].place} 도착!\n별을 받았어용`, level);
+        tell(trip ? '손님을 태워 줬어용!' : `${BALLS[level].place} 도착!\n별을 받았어용`, level);
         showGuest();
+        if (trip) game.over = true;
       }
       if (parade) {
         tell('퍼레이드 시작!\n점수가 두 배예용');
@@ -830,6 +828,7 @@ if (typeof document !== 'undefined') {
       $('merge-who').textContent = level === BALLS.length - 1 ? `드디어 ${BALLS[level].place} 도착! 정말 대단해용!` : `${BALLS[level].name} 추천! ${BALLS[level].place}`;
     };
     const finish = () => {
+      if (trip && game.served) return trip.win();
       const left = BALLS.length - 1 - game.top;
       const best = game.score > record;
       held?.element.remove();
@@ -837,9 +836,10 @@ if (typeof document !== 'undefined') {
       $('merge-crown').hidden = left && !best;
       $('merge-name').textContent = left ? '줄을 넘었어용!' : `${BALLS.at(-1).place}까지 갔어용!`;
       $('merge-total').textContent = `${game.score.toLocaleString()}점`;
-      $('merge-left').textContent = [best && '새 기록이에용!', game.served && `손님 ${game.served}명을 태워 줬어용!`, rival ? (beaten ? '친구를 이겼어용!' : `친구를 이기려면 ${(rival - game.score + 1).toLocaleString()}점 더!`) : left && `${BALLS.at(-1).place}까지 ${left}단계 남았어용`].filter(Boolean).join(' ');
+      $('merge-left').textContent = trip ? '손님이 바라는 조아용을 만들어 봐용.' : [best && '새 기록이에용!', game.served && `손님 ${game.served}명을 태워 줬어용!`, rival ? (beaten ? '친구를 이겼어용!' : `친구를 이기려면 ${(rival - game.score + 1).toLocaleString()}점 더!`) : left && `${BALLS.at(-1).place}까지 ${left}단계 남았어용`].filter(Boolean).join(' ');
       showSpot('merge', `${BALLS[game.top].name} 추천!`, BALLS[game.top]);
-      challenge($('share-merge'), 'merge', game.score, `조아용 합치기 ${game.score.toLocaleString()}점!`);
+      if (trip) trip.lose($('share-merge'));
+      else challenge($('share-merge'), 'merge', game.score, `조아용 합치기 ${game.score.toLocaleString()}점!`);
       // 놓던 손가락이 단추를 잘못 누르지 않게 조금 뒤에 연다
       setTimeout(() => {
         if (playing !== game || $('merge').hidden) return;
@@ -906,7 +906,7 @@ if (typeof document !== 'undefined') {
     BALLS.forEach(({ id }) => { new Image().src = `img/${id}.png`; }); // 큰 조아용이 처음 나올 때 비어 보이지 않게
     preload('star', 'candy');
     $('merge-end').hidden = true;
-    showSpot('merge', rival ? `친구 점수는 ${rival.toLocaleString()}점! 같은 조아용 둘을 붙여 이겨 봐용.` : '같은 조아용 둘이 닿으면 커져용. 빨간 줄을 넘으면 끝나용!');
+    showSpot('merge', rival ? `친구 점수는 ${rival.toLocaleString()}점! 같은 조아용 둘을 붙여 이겨 봐용.` : trip ? '같은 조아용 둘이 닿으면 커져용. 손님이 바라는 조아용을 만들어 줘용!' : '같은 조아용 둘이 닿으면 커져용. 빨간 줄을 넘으면 끝나용!');
     score();
     chain();
     showGuest();
@@ -940,11 +940,12 @@ if (typeof document !== 'undefined') {
     pictures ??= ['gold', ...new Set(CLIMB.map(({ stair }) => stair))].map(kind => Object.assign(new Image(), { src: `stairs/${kind}.webp` }));
     Promise.all(pictures.map(picture => picture.decode())).then(() => $('world').classList.add('drawn'), () => { pictures = undefined; });
   };
-  const showStairs = rival => {
+  const showStairs = (rival, trip) => {
     const world = $('world');
     const game = climbing = {};
     const { climb } = load();
-    const spots = CLIMB.map(spotOf);
+    const spots = CLIMB.filter(({ place }) => !trip || trip.leg.climb.includes(place)).map(spotOf);
+    const goal = trip && spots.length * FLOOR; // 여행에서는 여기까지만 오른다
     const path = [0]; // 계단마다의 가로 자리
     const stairs = [];
     let n = 0;
@@ -1043,6 +1044,9 @@ if (typeof document !== 'undefined') {
       shout(`${spots[(n / FLOOR - 1) % spots.length].place} 도착!`);
       burst($('field'), '50%', '60%', ['var(--horn)', '#fff', '#ff7fae', '#3fb4e5']);
       season();
+      if (n !== goal) return;
+      state = 'over';
+      trip.win();
     };
     const frame = time => {
       if (climbing !== game || state !== 'run' || $('stairs').hidden) return;
@@ -1063,9 +1067,10 @@ if (typeof document !== 'undefined') {
       const ahead = spots[floor % spots.length];
       $('stairs-name').textContent = fell ? '앗, 헛디뎠어용!' : '힘이 다 빠졌어용!';
       $('stairs-total').textContent = `${n}계단`;
-      const goal = !rival ? `${ahead.place}까지 ${FLOOR - n % FLOOR}계단!` : n > rival ? '친구를 이겼어용!' : `친구를 이기려면 ${rival - n + 1}계단 더!`;
-      showSpot('stairs', `${n > climb ? '새 기록이에용! ' : ''}${goal}`, floor ? spots[(floor - 1) % spots.length] : undefined);
-      challenge($('share-stairs'), 'stairs', n, `조아용 계단 오르기 ${n}계단!`);
+      const more = !rival ? `${ahead.place}까지 ${FLOOR - n % FLOOR}계단!` : n > rival ? '친구를 이겼어용!' : `친구를 이기려면 ${rival - n + 1}계단 더!`;
+      showSpot('stairs', `${n > climb ? '새 기록이에용! ' : ''}${more}`, floor ? spots[(floor - 1) % spots.length] : undefined);
+      if (trip) trip.lose($('share-stairs'));
+      else challenge($('share-stairs'), 'stairs', n, `조아용 계단 오르기 ${n}계단!`);
       // 빠르게 누르던 손가락이 단추를 잘못 누르지 않게 조금 뒤에 연다
       setTimeout(() => {
         if (climbing !== game || $('stairs').hidden) return;
@@ -1091,11 +1096,11 @@ if (typeof document !== 'undefined') {
     };
     $('stairs').classList.remove('playing');
     $('stairs-end').hidden = true;
-    $('stairs-best').textContent = rival ? `친구 ${rival}` : `최고 ${climb}`;
+    $('stairs-best').textContent = trip ? `목표 ${goal}` : rival ? `친구 ${rival}` : `최고 ${climb}`;
     $('hero').querySelector('.standing')?.remove();
-    $('hero').prepend(standing(STARTER));
+    $('hero').prepend(standing(CLIMB.find(({ id }) => id === trip?.mate) ?? STARTER));
     $('hero').getAnimations().concat($('banner').getAnimations()).forEach(animation => animation.cancel());
-    $('banner').textContent = rival ? `친구가 ${rival}계단을 올랐어용.\n이길 수 있어용?` : '다음 계단이 있는 쪽을 눌러용.\n헛디디면 힘이 줄어들어용!';
+    $('banner').textContent = rival ? `친구가 ${rival}계단을 올랐어용.\n이길 수 있어용?` : trip ? `${goal}계단만 오르면 ${trip.leg.place}!\n다음 계단이 있는 쪽을 눌러용.` : '다음 계단이 있는 쪽을 눌러용.\n헛디디면 힘이 줄어들어용!';
     world.replaceChildren();
     lay(0);
     build();
@@ -1111,8 +1116,8 @@ if (typeof document !== 'undefined') {
   // 경전철 태우기. 자리는 모두 #plaza 의 너비를 100으로 본 값(cqw)이다.
   const RIDERS = [3, 5, 4, 10, 7, 6, 9, 0]; // 작게 봐도 색이 다른 조아용(합치기 차례의 번호)
   let riding; // 지금 하는 판
-  const showRide = () => {
-    const n = load().ride;
+  const showRide = trip => {
+    const n = trip ? 0 : load().ride;
     const station = STATIONS[n % STATIONS.length];
     const lap = Math.floor(n / STATIONS.length);
     const stage = stageOf(n);
@@ -1231,6 +1236,7 @@ if (typeof document !== 'undefined') {
       save({ ...load(), ride: Math.max(load().ride, n + 1) });
       for (const x of [20, 50, 80]) burst(plaza, `${x}cqw`, '60cqw', ['var(--horn)', '#fff', '#ff7fae', '#3fb4e5']);
       [523, 659, 784, 1047].forEach((pitch, i) => setTimeout(() => beep(pitch, 0.14, 0.25), i * 110));
+      if (trip) return trip.win();
       finish(true);
     };
     const finish = won => {
@@ -1239,7 +1245,7 @@ if (typeof document !== 'undefined') {
       $('ride-result').textContent = !won ? '의자가 꽉 찼어용!' : last ? '종점까지 다 왔어용!' : `${station.name}역 손님을 다 태웠어용!`;
       showSpot('ride', won ? `${station.name}역에서 가까운 곳` : `열차가 ${stage.trains.length - ride.train}대 남았어용. ${undos ? '한 수 되돌리거나 ' : ''}다시 해 봐용.`, won && station);
       $('ride-again').textContent = !won ? '다시 하기' : last ? '기흥역부터 더 어렵게' : `다음은 ${next.name}역`;
-      $('ride-again').onclick = showRide;
+      $('ride-again').onclick = route;
       $('undo-end').hidden = won || !undos;
       $('undo-end').textContent = `되돌리기 (${undos}번 남음)`;
       $('share-ride').hidden = !won;
@@ -1262,7 +1268,7 @@ if (typeof document !== 'undefined') {
       });
     };
 
-    $('ride-count').textContent = `${lap ? `${lap + 1}바퀴 ` : ''}${n % STATIONS.length + 1} / ${STATIONS.length}역`;
+    $('ride-count').textContent = trip ? '용인 한 바퀴' : `${lap ? `${lap + 1}바퀴 ` : ''}${n % STATIONS.length + 1} / ${STATIONS.length}역`;
     $('ride-name').textContent = `${station.name}역`;
     plaza.style.setProperty('--tall', 60 + stage.rows * CELL);
     $('plaza-floor').replaceChildren(...Array.from({ length: stage.cols * stage.rows }, (_, i) => {
@@ -1274,7 +1280,7 @@ if (typeof document !== 'undefined') {
     plaza.querySelectorAll('.rider, .bit').forEach(element => element.remove());
     plaza.append(...riders.values());
     $('undo').onclick = $('undo-end').onclick = undo;
-    $('restart').onclick = showRide;
+    $('restart').onclick = route;
     $('ride-end').hidden = true;
     preload('train', 'plum');
     tip(n ? '' : '왼쪽 팻말의 조아용 셋을 찾아 눌러용. 다른 조아용은 의자 다섯 개에서 기다려용.');
@@ -1292,8 +1298,117 @@ if (typeof document !== 'undefined') {
     });
   };
 
+  // 용인 한 바퀴. 한 걸음마다 저장해서, 나갔다 와도 그 자리에서 이어진다.
+  const goBack = at => {
+    const state = load();
+    save({ ...state, trip: at ? { ...state.trip, at } : undefined });
+  };
+  const drawRoute = (box, stamps) => {
+    box.ariaLabel = `도장 ${TRIP.length}개 중 ${stamps}개`;
+    box.replaceChildren(...TRIP.map(({ name, stamp }, i) => {
+      const item = document.createElement('li');
+      item.textContent = name;
+      item.style.setProperty('--stamp', `url(bg/${stamp}.webp)`);
+      item.className = i < stamps ? 'done' : i === stamps ? 'next' : '';
+      return item;
+    }));
+  };
+  const showTrip = () => {
+    const { trip } = load();
+    const { at, answers, marks, mate } = trip;
+    if (!STEPS[at]) return location.replace(`#${pick(answers).id}`);
+    const { i, ask: question, game } = STEPS[at];
+    const leg = LEGS[i];
+    // 다음 걸음으로. 두 번 불려도 한 걸음만 가고, 게임을 마쳤으면 친구가 도감에 들어간다
+    const pass = change => {
+      const state = load();
+      if (state.trip.at !== at) return;
+      const friend = game && (change?.mate ?? leg.friend);
+      if (friend && !state.album.includes(friend)) state.album.push(friend);
+      save({ ...state, trip: { ...state.trip, ...change, at: at + 1, tries: 0 } });
+    };
+    if (question !== undefined) {
+      setSky(leg.sky);
+      $('ask').classList.remove('quiz');
+      back('이전으로', '#trip', event => {
+        event.preventDefault();
+        goBack(at - 1);
+        showTrip();
+      });
+      const count = STEPS.slice(0, at + 1).filter(({ ask }) => ask !== undefined).length;
+      return ask(`나를 알아보는 질문 ${count} / ${QUESTIONS.length}`, QUESTIONS[question].text, QUESTIONS[question].choices, value => {
+        answers[question] = value;
+        pass({ answers });
+        showTrip();
+      });
+    }
+    if (game === 'quiz') { // 지나온 곳을 다시 맞힌다
+      const past = TRIP.slice(0, i).filter(({ place }) => place);
+      const now = questionOf(PLACES.find(({ name }) => name === past[marks.length].place), at + marks.length);
+      back('처음으로', '#');
+      askPlace(`지나온 곳 맞히기 ${marks.length + 1} / ${past.length}`, now, marks, right => {
+        const state = load();
+        if (state.trip.at !== at || state.trip.marks.length !== marks.length) return showTrip;
+        const all = [...marks, right];
+        if (all.length === past.length) pass({ marks: all });
+        else save({ ...state, trip: { ...state.trip, marks: all } });
+        return right ? showTrip : () => {
+          showFound(now.place, right);
+          $('next').textContent = '계속 가용';
+          $('found-out').textContent = '처음으로';
+          $('found-out').href = '#';
+        };
+      }, past.length);
+      return setSky(leg.sky);
+    }
+    if (game) {
+      const win = change => {
+        pass(change);
+        stamping = setTimeout(showTrip, 1400);
+      };
+      const lose = button => { // 두 번 못 깨면 그냥 지나갈 수 있다
+        const state = load();
+        const tries = state.trip.tries + 1;
+        save({ ...state, trip: { ...state.trip, tries } });
+        button.hidden = tries < 2;
+        button.textContent = '이번엔 그냥 지나가용';
+        button.onclick = () => {
+          pass();
+          showTrip();
+        };
+      };
+      return { card: showCard, ride: showRide, match: showMatch, stairs: way => showStairs(0, way), merge: way => showMerge(0, way) }[game]({ leg, mate, win, lose });
+    }
+    // 첫 지도이거나 한 곳에 도착한 화면
+    const { place, title, link, picture, fact, sky } = leg ?? { ...TRIP[0], fact: '게임 한 판에 한 곳씩, 5분이면 돼용. 중간에 나가도 이어서 할 수 있어용.' };
+    const spot = PLACES.find(({ name }) => name === place);
+    const friend = leg && friendOf(leg.friend ?? mate);
+    const next = LEGS[i + 1];
+    setSky(sky);
+    $('trip-who').textContent = !leg ? '나는 어떤 조아용?' : leg.game === 'quiz' ? `${marks.length}문제 중 ${marks.filter(Boolean).length}개 맞혔어용` : `${i + 1}번째 도장을 받았어용`;
+    $('trip-name').textContent = !leg ? '용인 한 바퀴' : leg.friend ? `${friend.name}을 만났어용` : `${friend.name}이 같이 가용`;
+    drawRoute($('trip-route'), i + 1);
+    $('trip-route').children[i]?.classList.add('new');
+    $('trip-shot').style.backgroundImage = `url("${picture ?? `place/${place}.webp`}")`;
+    $('trip-shot').replaceChildren(...[friend?.id, mate].filter((id, j, ids) => id && ids.indexOf(id) === j).map(id => Object.assign(new Image(), { src: `img/${id}.png`, alt: '' })));
+    $('trip-place').hidden = !leg;
+    $('trip-place').textContent = title ?? place;
+    $('trip-place').href = link ?? spot.link;
+    $('trip-fact').textContent = [spot?.hint, fact].filter(Boolean).join(' ');
+    $('trip-story').textContent = next.story;
+    $('trip-next').textContent = next.go;
+    $('trip-next').onclick = () => {
+      pass();
+      showTrip();
+    };
+    $('trip-again').hidden = !leg;
+    show('trip');
+    if (leg) beep(523, 0.16, 0.35);
+  };
+
   const showResult = result => {
-    const mine = answers.length === QUESTIONS.length && pick(answers) === result;
+    const { trip } = load();
+    const mine = !STEPS[trip.at] && pick(trip.answers) === result;
     setSky(1);
     $('who').textContent = mine ? '나는' : '이 조아용은';
     $('name').textContent = result.name;
@@ -1303,10 +1418,12 @@ if (typeof document !== 'undefined') {
     $('about').textContent = result.about;
     $('place').textContent = result.place;
     $('place').href = result.link;
-    $('retry').textContent = mine ? '다시 해 볼래용' : '나도 해 볼래용';
+    $('result-trip').hidden = !mine;
+    drawRoute($('result-route'), TRIP.length);
+    $('retry').textContent = mine ? '한 바퀴 더 돌아용' : '나도 해 볼래용';
     $('share').textContent = '결과 자랑하기';
     $('share').onclick = () => share($('share'),
-      mine ? `나는 ${result.name}! 너는 어떤 조아용이에용?` : `${result.name}을 만나 봐용!`);
+      mine ? `용인을 한 바퀴 돌고 도장 ${TRIP.length}개를 다 모았어용!\n나는 ${result.name}! 너는 어떤 조아용이에용?\n` : `${result.name}을 만나 봐용!`);
     show('result');
   };
 
@@ -1315,6 +1432,7 @@ if (typeof document !== 'undefined') {
     const hash = location.hash.slice(1);
     const result = RESULTS.find(({ id }) => id === hash);
     if (result) return showResult(result);
+    if (hash === 'trip') return showTrip();
     if (hash === 'quiz') return showQuiz();
     if (hash === 'more') return showMore();
     if (hash === 'album') return showAlbum();
@@ -1323,7 +1441,8 @@ if (typeof document !== 'undefined') {
     if (hash === 'ride') return showRide();
     const [, game, rival] = /^(merge|stairs)(?:-(\d{1,6}))?$/.exec(hash) || [];
     if (game) return (game === 'merge' ? showMerge : showStairs)(Number(rival) || 0);
-    if (QUESTIONS[hash - 1] && answers.length >= hash - 1) return showQuestion(hash - 1);
+    const { at } = load().trip;
+    $('go').textContent = at && STEPS[at] ? `이어서 여행해용 (도장 ${STEPS.slice(0, at).filter(({ game }) => game).length}개)` : '시작해용';
     setSky(1);
     show('start');
   };
@@ -1338,7 +1457,13 @@ if (typeof document !== 'undefined') {
     return item;
   }));
   $('next').onclick = route;
-  $('again').onclick = showMatch;
+  $('go').parentElement.onclick = $('retry').onclick = () => { if (!STEPS[load().trip.at]) goBack(0); }; // 다 돌았으면 처음부터
+  $('trip-again').onclick = () => {
+    if (!confirm('모은 도장을 지우고 처음부터 다시 돌까용?')) return;
+    goBack(0);
+    showTrip();
+  };
+  $('again').onclick = route;
   $('again-merge').onclick = route;
   $('again-stairs').onclick = route;
   document.querySelectorAll('.sound').forEach(button => {

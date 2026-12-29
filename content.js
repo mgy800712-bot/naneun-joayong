@@ -334,3 +334,32 @@ const SEASONS = [
   { name: 'maple', from: 60, floats: ['cloud', 'balloon', 'kite'] },
   { name: 'snow', from: 90, floats: ['lantern'] },
 ];
+
+// 「시작해용」을 누르면 이어지는 용인 한 바퀴. 한 곳마다 질문에 답하고, 게임 한 판을 하고, 도장과 친구를 받는다.
+// go·story: 그곳으로 떠나기 전의 단추와 이야기. asks: 가는 길에 물을 QUESTIONS 의 번호(0부터, 아홉 개를 모두 한 번씩). sky: 0(아침)~8(밤).
+// place 는 장소 맞히기에 있는 이름 그대로이고, 소개 글 뒤에 fact 가 붙는다. 없는 곳은 title·link·picture 를 적는다. fact 는 확인한 것만 쓴다.
+const MATES = ['tteona', 'sinna', 'annyeong']; // 길동무 후보. 계단도 오르니 STARTER 나 CLIMB 에 있는 조아용으로
+const TRIP = [
+  { name: '출발', game: 'card', asks: [0, 2], sky: 0, stamp: 'coin',
+    go: '출발해용', story: '여섯 곳에서 도장을 모아용.\n다 모으면 나를 닮은 조아용이 나와용.',
+    title: '용인특례시', link: 'https://itour.yongin.go.kr/', picture: 'bg/thumb-start.webp',
+    fact: '용인은 처인구, 기흥구, 수지구로 이루어졌어용. 오늘은 기흥구에서 처인구까지 가 봐용.' },
+  { name: '기흥역', game: 'ride', asks: [1], sky: 1, stamp: 'stamp-1', friend: 'art',
+    go: '기흥역으로 가용', story: '기흥역에 손님이 가득해용.\n모두 열차에 태우면 출발해용!',
+    place: '백남준아트센터', fact: '백남준은 이곳을 「백남준이 오래 사는 집」이라고 불렀어용.' },
+  { name: '민속촌', game: 'match', asks: [4], sky: 2, stamp: 'stamp-2', friend: 'minsokchon',
+    go: '한국민속촌으로 가용', story: '옛 마을 조아용들이 카드 뒤에 숨었어용.\n짝을 찾아 줘용.',
+    place: '한국민속촌', fact: '1974년에 문을 열었고, 옛집 270여 동이 모여 있어용.' },
+  { name: '석성산', game: 'stairs', asks: [5, 6], sky: 4, stamp: 'stamp-3', friend: 'heart',
+    go: '석성산으로 가용', story: '산꼭대기까지 딱 30계단!\n길동무랑 같이 올라가용.',
+    climb: ['동백호수공원', '용인할미산성', '석성산'], // 10계단마다 지나는 곳. CLIMB 에 있는 이름과 차례 그대로
+    place: '석성산', fact: '조선 시대에는 여기 봉수에서 낮엔 연기, 밤엔 횃불로 급한 소식을 한양에 전했어용.' },
+  { name: '열차', game: 'quiz', asks: [3], sky: 6, stamp: 'stamp-4', friend: 'sajin',
+    go: '열차에 타용', story: '노을이 져용.\n창밖을 보며 지나온 곳을 떠올려 봐용.',
+    title: '용인경전철', link: 'https://www.ever-line.co.kr/', picture: 'bg/thumb-quiz.webp',
+    fact: '기관사 없이 스스로 달리는 열차예용. 기흥역에서 전대·에버랜드역까지 15개 역을 지나용.' },
+  { name: '에버랜드', game: 'merge', asks: [7], sky: 8, stamp: 'stamp-5', friend: 'noripark',
+    go: '에버랜드로 가용', story: '밤에도 반짝이는 놀이공원!\n손님 한 명만 태우면 도장을 다 모아용.',
+    place: '에버랜드', fact: '1976년에 「용인 자연농원」이라는 이름으로 문을 열었어용.' },
+];
+const HOME = { asks: [8], sky: 8, go: '집으로 가용', story: '도장을 다 모았어용!\n집에 가는 길에 하나만 더 물어볼게용.' };

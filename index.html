@@ -4,9 +4,9 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>나는 어떤 조아용?</title>
-<meta name="description" content="용인에서 하루를 보내용! 9번만 고르면 나를 닮은 조아용이 나와용.">
+<meta name="description" content="용인을 한 바퀴 돌며 놀아용! 여섯 곳을 지나면 나를 닮은 조아용이 나와용.">
 <meta property="og:title" content="나는 어떤 조아용?">
-<meta property="og:description" content="용인에서 하루를 보내용! 9번만 고르면 나를 닮은 조아용이 나와용.">
+<meta property="og:description" content="용인을 한 바퀴 돌며 놀아용! 여섯 곳을 지나면 나를 닮은 조아용이 나와용.">
 <link rel="icon" href="img/gongwon.png">
 <style>
 /* shortcut: 글꼴 원본 2MB(압축 전송 0.7MB) 그대로, 정식 공개 때 woff2 로 줄이기 */
@@ -110,8 +110,8 @@ body.night :is(#ask:not(.quiz) .words, #previous) { color: var(--paper); }
 #ask.quiz header, #ask:not(.quiz) .stamps { display: none; }
 #ask.quiz .words, #today header { margin: 5dvh 16px 0; padding: 0 2px 4px; border: 30px solid transparent; border-image: url(bg/ticket.webp) 20% fill / 40px; color: var(--ink); }
 .quiz #question { font-size: clamp(24px, 6.6vw, 30px); }
-.stamps { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; max-width: 290px; margin: 10px auto; }
-.stamps i { display: grid; place-items: center; aspect-ratio: 1; border: 2px dashed rgb(194 69 61 / .4); border-radius: 50%; font: 400 24px/1 Jua, sans-serif; color: rgb(194 69 61 / .55); }
+.stamps { display: flex; justify-content: center; gap: 6px; max-width: 290px; margin: 10px auto; }
+.stamps i { flex: 0 1 53px; display: grid; place-items: center; aspect-ratio: 1; border: 2px dashed rgb(194 69 61 / .4); border-radius: 50%; font: 400 24px/1 Jua, sans-serif; color: rgb(194 69 61 / .55); }
 .stamps .wrong::before { content: '×'; }
 .stamps .right { border: 0; background: var(--stamp) center / contain no-repeat; rotate: -9deg; }
 .stamps .right:nth-child(even) { rotate: 7deg; }
@@ -147,7 +147,7 @@ body.night :is(#ask:not(.quiz) .words, #previous) { color: var(--paper); }
 #choices { display: grid; gap: 13px; }
 #previous { display: block; width: fit-content; margin: 14px auto 0; padding: 8px 16px; color: var(--ink); }
 
-:is(#result, #found, #today, #album, #match, #card) header { padding: 18px 22px 0; text-align: center; }
+:is(#result, #found, #today, #album, #match, #card, #trip) header { padding: 18px 22px 0; text-align: center; }
 .name { font-size: clamp(38px, 11.4vw, 50px); line-height: 1.15; }
 .say {
   position: relative; width: fit-content; margin: 14px auto 0; padding: 9px 20px; font-size: 21px;
@@ -177,10 +177,35 @@ body.night :is(#ask:not(.quiz) .words, #previous) { color: var(--paper); }
 #friends li[aria-label] { opacity: .8; font-size: 30px; color: rgb(194 69 61 / .7); }
 #friends img { width: 100%; aspect-ratio: 830 / 552; }
 
+/* 용인 한 바퀴: 도장을 찍어 가는 지도 */
+.route { isolation: isolate; display: grid; grid-template-columns: repeat(6, 1fr); padding: 0; list-style: none; font: 400 clamp(12px, 3.5vw, 14px)/1.2 Jua, sans-serif; text-align: center; white-space: nowrap; }
+.route li { position: relative; color: rgb(23 56 46 / .6); }
+.route li::before { content: ''; display: block; box-sizing: border-box; width: 40px; height: 40px; margin: 0 auto 4px; border: 2px dashed rgb(23 56 46 / .35); border-radius: 50%; background: var(--paper); }
+.route li + li::after { content: ''; position: absolute; z-index: -1; top: 19px; right: 50%; width: 100%; border-top: 3px dotted rgb(23 56 46 / .35); }
+.route .done { color: var(--ink); }
+.route .done::before { border: 0; background: var(--stamp) center / contain no-repeat; rotate: -9deg; }
+.route .done + .done::after { border-top: 3px solid var(--horn); }
+.route .next { color: var(--ink); }
+.route .next::before { border: 3px solid var(--horn); }
+.route .new::before { animation: stamp .35s .25s cubic-bezier(.5, 0, .9, .6) backwards; }
+#trip .name { font-size: clamp(27px, 8.4vw, 38px); }
+#trip .ground { flex: 1; display: flex; flex-direction: column; margin-top: 0; padding: 12px 18px calc(10px + env(safe-area-inset-bottom)); }
+#trip .sheet { flex: 0 1 auto; padding: 14px 16px; }
+#trip-shot { aspect-ratio: 2; margin: 10px 0 6px; border-radius: 14px; overflow: clip; }
+@media (max-height: 610px) { #trip-shot { aspect-ratio: 3; } .quiz #choices .shot { aspect-ratio: 10 / 4.6; } } /* 카카오톡 안에서 열어도 단추가 화면에 들어오게 */
+#trip-shot img { bottom: 0; left: 80%; width: 42%; }
+#trip-shot img:first-child { left: 20%; }
+#trip-fact { font-size: 16px; line-height: 1.45; }
+#trip-story { margin: auto 0; padding: 10px 6px; font: 400 18px/1.35 Jua, sans-serif; text-align: center; text-wrap: balance; white-space: pre-line; }
+#trip .links { display: flex; justify-content: center; gap: 24px; margin-top: 10px; font-size: 15px; }
+.links a { color: inherit; }
+#trip .credit { margin-top: 6px; }
+#result-trip { margin-bottom: 14px; }
+
 #match .name { font-size: clamp(30px, 9vw, 40px); }
 #match .ground { padding-top: 0; }
 #match .sheet { display: grid; align-content: center; min-height: 130px; padding-block: 12px; }
-body:is(.night, .snow) :is(#found, #match, #merge, #stairs, #ride) :is(header, .credit, .ground, #stairs-count) { color: var(--paper); }
+body:is(.night, .snow) :is(#found, #match, #merge, #stairs, #ride, #trip) :is(header, .credit, .ground, #stairs-count) { color: var(--paper); }
 /* 오늘의 조아용: 카드 세 장 가운데 하나 */
 #card:not(.picked) :is(.picture, .sheet, #share-card), #card.picked #deck { display: none; }
 #deck { grid-template-columns: repeat(3, 1fr); margin-top: auto; }
@@ -338,7 +363,7 @@ button:disabled { opacity: .55; cursor: default; }
 
 .credit { margin-top: 12px; font-size: 13px; text-align: center; }
 
-@media (prefers-reduced-motion: reduce) { :root, body, #scene div, #ask .words, #cards button::before, #world, #scene, .stair.gone { transition: none; } .ring, .points, .reveal, :is(.danger, .parade) #well, .stamps .new { animation: none; } }
+@media (prefers-reduced-motion: reduce) { :root, body, #scene div, #ask .words, #cards button::before, #world, #scene, .stair.gone { transition: none; } .ring, .points, .reveal, :is(.danger, .parade) #well, .stamps .new, .route .new::before { animation: none; } }
 </style>
 </head>
 <body>
@@ -347,11 +372,11 @@ button:disabled { opacity: .55; cursor: default; }
   <section id="start">
     <header>
       <h1 tabindex="-1">나는 어떤 조아용?</h1>
-      <p>용인에서 하루를 보내용!<br>9번만 고르면 나를 닮은 조아용이 나와용.</p>
+      <p>용인을 한 바퀴 돌며 놀아용!<br>여섯 곳을 지나면 나를 닮은 조아용이 나와용.</p>
     </header>
     <div class="ground">
       <div class="actions">
-        <a class="button main thumb" href="#1"><span class="shot day"><img src="img/tteona.png" alt="" style="left: 18%; bottom: 4%; width: 30%"><img src="img/sajin.png" alt="" style="left: 50%; bottom: 4%; width: 30%"><img src="img/daldeongi.png" alt="" style="left: 82%; bottom: 4%; width: 30%"></span>시작해용</a>
+        <a class="button main thumb" href="#trip"><span class="shot day"><img src="img/tteona.png" alt="" style="left: 18%; bottom: 4%; width: 30%"><img src="img/sajin.png" alt="" style="left: 50%; bottom: 4%; width: 30%"><img src="img/daldeongi.png" alt="" style="left: 82%; bottom: 4%; width: 30%"></span><span id="go">시작해용</span></a>
         <div class="games">
           <a class="button thumb" href="#card"><span class="shot card"><img src="img/bokjumeoni.png" alt="" style="left: 75%; bottom: 2%; width: 72%"></span>오늘의 조아용</a>
           <a class="button thumb" href="#ride"><span class="shot train"><img src="img/noripark.png" alt="" style="left: 24%; bottom: 1%; width: 72%"></span>경전철 태우기</a>
@@ -362,6 +387,25 @@ button:disabled { opacity: .55; cursor: default; }
         </div>
       </div>
       <p class="credit">조아용 그림: 용인특례시 (공공누리 제4유형)<br>배경 그림: AI(Gemini)로 제작<br>시험용 페이지예용. 용인시 공식 서비스가 아니에용</p>
+    </div>
+  </section>
+
+  <section id="trip" hidden>
+    <header>
+      <p id="trip-who"></p>
+      <h2 id="trip-name" class="name" tabindex="-1"></h2>
+    </header>
+    <div class="ground">
+      <div class="sheet">
+        <ol id="trip-route" class="route"></ol>
+        <span id="trip-shot" class="shot" aria-hidden="true"></span>
+        <a id="trip-place" class="place" target="_blank"></a>
+        <p id="trip-fact"></p>
+      </div>
+      <p id="trip-story"></p>
+      <button id="trip-next" class="main"></button>
+      <p class="links"><a href="#">처음으로</a><a id="trip-again" href="#trip">처음부터 다시</a></p>
+      <p class="credit">조아용 그림: 용인특례시 (공공누리 제4유형)<br>배경·도장·장소 그림: AI(Gemini)로 제작</p>
     </div>
   </section>
 
@@ -387,6 +431,9 @@ button:disabled { opacity: .55; cursor: default; }
     <img id="picture" class="picture" alt="">
     <div class="ground">
       <div class="sheet">
+        <div id="result-trip" hidden>
+          <ol id="result-route" class="route"></ol>
+        </div>
         <p id="about"></p>
         <h3>오늘 가 볼 곳</h3>
         <a id="place" class="place" target="_blank"></a>
@@ -396,7 +443,7 @@ button:disabled { opacity: .55; cursor: default; }
       <div class="actions">
         <button id="share" class="main"></button>
         <a class="button" href="#quiz">문제 풀고 조아용 모으기</a>
-        <a id="retry" class="button" href="#1"></a>
+        <a id="retry" class="button" href="#trip"></a>
       </div>
       <p class="credit">조아용 그림: 용인특례시 (공공누리 제4유형)<br>배경 그림: AI(Gemini)로 제작</p>
     </div>
@@ -599,7 +646,7 @@ button:disabled { opacity: .55; cursor: default; }
     </div>
   </section>
 </main>
-<script src="content.js?v=af82a409"></script>
-<script src="quiz.js?v=fe657847"></script>
+<script src="content.js?v=ec086514"></script>
+<script src="quiz.js?v=199c7c7a"></script>
 </body>
 </html>
