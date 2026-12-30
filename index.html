@@ -190,13 +190,14 @@ body.night :is(#ask:not(.quiz) .words, #previous) { color: var(--paper); }
 .map .walker { position: absolute; width: 25%; translate: -8% -82%; }
 #trip .name { font-size: clamp(27px, 8.4vw, 38px); }
 #trip .ground { flex: 1; display: flex; flex-direction: column; margin-top: 0; padding: 12px 18px calc(10px + env(safe-area-inset-bottom)); }
-#trip .sheet { flex: 0 1 auto; padding: 14px 16px; }
-#trip .place { flex-wrap: wrap; gap: 4px 6px; margin-top: 10px; font-size: 22px; }
-#trip .place::after { padding: 4px 10px; font-size: 14px; }
-#trip-shot { float: left; display: grid; align-items: end; justify-items: end; width: 116px; aspect-ratio: 10 / 7; margin: 0 12px 2px 0; border-radius: 12px; background: center / cover; }
+#trip .sheet { flex: 0 1 auto; display: grid; grid-template-columns: 48% 1fr; align-items: center; column-gap: 12px; padding: 14px 16px; }
+#trip .map { width: 88%; }
+#trip .map, #trip-fact { grid-column: 1 / -1; }
+#trip .place { flex-direction: column; align-items: start; gap: 6px; margin: 0; font-size: 22px; }
+#trip-shot { display: grid; align-items: end; justify-items: end; aspect-ratio: 10 / 7; margin-bottom: 8px; border-radius: 12px; background: center / cover; }
 #trip-shot[hidden] { display: none; }
-#trip-friend { width: 64%; }
-@media (max-height: 610px) { #trip .map { width: 82%; } #trip-shot { width: 92px; } .quiz #choices .shot { aspect-ratio: 10 / 4.6; } } /* 카카오톡 안에서 열어도 단추가 화면에 들어오게 */
+#trip-friend { width: 58%; }
+@media (max-height: 610px) { #trip .sheet { grid-template-columns: 36% 1fr; } #trip .map { width: 72%; } .quiz #choices .shot { aspect-ratio: 10 / 4.6; } } /* 카카오톡 안에서 열어도 단추가 화면에 들어오게 */
 #trip-fact { font-size: 16px; line-height: 1.45; }
 #trip-story { margin: auto 0; padding: 10px 6px; font: 400 18px/1.35 Jua, sans-serif; text-align: center; text-wrap: balance; white-space: pre-line; }
 #trip .links { display: flex; justify-content: center; gap: 24px; margin-top: 10px; font-size: 15px; }
