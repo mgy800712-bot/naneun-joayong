@@ -7,6 +7,7 @@
 <meta name="description" content="용인을 한 바퀴 돌며 놀아용! 여섯 곳을 지나면 나를 닮은 조아용이 나와용.">
 <meta property="og:title" content="나는 어떤 조아용?">
 <meta property="og:description" content="용인을 한 바퀴 돌며 놀아용! 여섯 곳을 지나면 나를 닮은 조아용이 나와용.">
+<meta property="og:image" content="https://mgy800712-bot.github.io/naneun-joayong/og.jpg">
 <link rel="icon" href="img/gongwon.png">
 <style>
 /* shortcut: 글꼴 원본 2MB(압축 전송 0.7MB) 그대로, 정식 공개 때 woff2 로 줄이기 */
@@ -194,7 +195,7 @@ body.night :is(#ask:not(.quiz) .words, #previous) { color: var(--paper); }
 #trip .map { width: 88%; }
 #trip .map, #trip-fact { grid-column: 1 / -1; }
 #trip .place { flex-direction: column; align-items: start; gap: 6px; margin: 0; font-size: 22px; }
-#trip-shot { display: grid; align-items: end; justify-items: end; aspect-ratio: 10 / 7; margin-bottom: 8px; border-radius: 12px; background: center / cover; }
+#trip-shot { display: grid; align-items: end; justify-items: end; aspect-ratio: 3 / 2; margin-bottom: 8px; border-radius: 12px; background: center / cover; }
 #trip-shot[hidden] { display: none; }
 #trip-friend { width: 58%; }
 @media (max-height: 610px) { #trip .sheet { grid-template-columns: 36% 1fr; } #trip .map { width: 72%; } .quiz #choices .shot { aspect-ratio: 10 / 4.6; } } /* 카카오톡 안에서 열어도 단추가 화면에 들어오게 */
@@ -203,6 +204,7 @@ body.night :is(#ask:not(.quiz) .words, #previous) { color: var(--paper); }
 #trip .links { display: flex; justify-content: center; gap: 24px; margin-top: 10px; font-size: 15px; }
 .links a { color: inherit; }
 #trip .credit { margin-top: 6px; }
+#trip-by:not([hidden]) { display: block; color: inherit; }
 #result-trip { margin-bottom: 14px; }
 
 #match .name { font-size: clamp(30px, 9vw, 40px); }
@@ -408,7 +410,7 @@ button:disabled { opacity: .55; cursor: default; }
       <p id="trip-story"></p>
       <button id="trip-next" class="main"></button>
       <p class="links"><a href="#">처음으로</a><a id="trip-again" href="#trip">처음부터 다시</a></p>
-      <p class="credit">조아용 그림: 용인특례시 (공공누리 제4유형)<br>배경·도장·지도·장소 그림: AI(Gemini)로 제작</p>
+      <p class="credit">조아용 그림: 용인특례시 (공공누리 제4유형)<br>배경·도장·지도 그림: AI(Gemini)로 제작<a id="trip-by" target="_blank" rel="noopener"></a></p>
     </div>
   </section>
 
@@ -649,7 +651,7 @@ button:disabled { opacity: .55; cursor: default; }
     </div>
   </section>
 </main>
-<script src="content.js?v=0d298745"></script>
-<script src="quiz.js?v=1b8f9e06"></script>
+<script src="content.js?v=27714c6d"></script>
+<script src="quiz.js?v=6c4ced65"></script>
 </body>
 </html>
