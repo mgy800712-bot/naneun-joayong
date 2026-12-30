@@ -154,9 +154,9 @@ for (const station of STATIONS) assert(spotOf(station).link?.startsWith('https:/
   const asks = STEPS.map(({ ask }) => ask).filter(ask => ask !== undefined);
   assert.deepEqual([...asks].sort(), [...QUESTIONS.keys()], '여행에서 질문 아홉 개를 한 번씩 모두 물어야 해용');
   assert.equal(new Set(TRIP.map(({ game }) => game)).size, 6, '여행에서 여섯 게임을 한 번씩 지나야 해용');
-  for (const [i, { name, go, story, fact, stamp, place, title, link, friend, climb, road }] of TRIP.entries()) {
+  for (const [i, { name, go, story, fact, stamp, place, title, link, picture, friend, climb, road }] of TRIP.entries()) {
     assert(name && go && story && fact && fs.existsSync(`${__dirname}/bg/${stamp}.webp`), `${name}: 여행 글이나 도장이 없어용`);
-    assert(place ? PLACES.some(item => item.name === place) : title && link.startsWith('https://'), `${name}: 장소나 주소가 없어용`);
+    assert(place ? PLACES.some(item => item.name === place) : title && link.startsWith('https://') && fs.existsSync(`${__dirname}/${picture}`), `${name}: 장소나 그림이 없어용`);
     assert(road.flat().every(n => n > 0 && n < 100) && (!i || String(road[0]) === String(TRIP[i - 1].road.at(-1))), `${name}: 지도의 길이 앞 자리에서 이어지지 않아용`);
     assert(!friend || ALBUM.some(({ id }) => id === friend), `${name}: 만날 조아용이 도감에 없어용`);
     assert(!climb || climb.at(-1) === place && CLIMB.filter(item => climb.includes(item.place)).map(item => item.place).join() === climb.join(), `${name}: 계단이 다른 곳에서 끝나용`);

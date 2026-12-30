@@ -191,9 +191,12 @@ body.night :is(#ask:not(.quiz) .words, #previous) { color: var(--paper); }
 #trip .name { font-size: clamp(27px, 8.4vw, 38px); }
 #trip .ground { flex: 1; display: flex; flex-direction: column; margin-top: 0; padding: 12px 18px calc(10px + env(safe-area-inset-bottom)); }
 #trip .sheet { flex: 0 1 auto; padding: 14px 16px; }
-#trip .place { margin-top: 10px; }
-#trip-friend { float: left; width: 96px; margin: 6px 4px 0 -8px; }
-@media (max-height: 610px) { #trip .map { width: 82%; } .quiz #choices .shot { aspect-ratio: 10 / 4.6; } } /* 카카오톡 안에서 열어도 단추가 화면에 들어오게 */
+#trip .place { flex-wrap: wrap; gap: 4px 6px; margin-top: 10px; font-size: 22px; }
+#trip .place::after { padding: 4px 10px; font-size: 14px; }
+#trip-shot { float: left; display: grid; align-items: end; justify-items: end; width: 116px; aspect-ratio: 10 / 7; margin: 0 12px 2px 0; border-radius: 12px; background: center / cover; }
+#trip-shot[hidden] { display: none; }
+#trip-friend { width: 64%; }
+@media (max-height: 610px) { #trip .map { width: 82%; } #trip-shot { width: 92px; } .quiz #choices .shot { aspect-ratio: 10 / 4.6; } } /* 카카오톡 안에서 열어도 단추가 화면에 들어오게 */
 #trip-fact { font-size: 16px; line-height: 1.45; }
 #trip-story { margin: auto 0; padding: 10px 6px; font: 400 18px/1.35 Jua, sans-serif; text-align: center; text-wrap: balance; white-space: pre-line; }
 #trip .links { display: flex; justify-content: center; gap: 24px; margin-top: 10px; font-size: 15px; }
@@ -397,14 +400,14 @@ button:disabled { opacity: .55; cursor: default; }
     <div class="ground">
       <div class="sheet">
         <ol id="trip-map" class="map"></ol>
-        <img id="trip-friend" alt="">
+        <span id="trip-shot"><img id="trip-friend" alt=""></span>
         <a id="trip-place" class="place" target="_blank"></a>
         <p id="trip-fact"></p>
       </div>
       <p id="trip-story"></p>
       <button id="trip-next" class="main"></button>
       <p class="links"><a href="#">처음으로</a><a id="trip-again" href="#trip">처음부터 다시</a></p>
-      <p class="credit">조아용 그림: 용인특례시 (공공누리 제4유형)<br>배경·도장·지도 그림: AI(Gemini)로 제작</p>
+      <p class="credit">조아용 그림: 용인특례시 (공공누리 제4유형)<br>배경·도장·지도·장소 그림: AI(Gemini)로 제작</p>
     </div>
   </section>
 
@@ -645,7 +648,7 @@ button:disabled { opacity: .55; cursor: default; }
     </div>
   </section>
 </main>
-<script src="content.js?v=a0b9616b"></script>
-<script src="quiz.js?v=e7a6afd3"></script>
+<script src="content.js?v=0d298745"></script>
+<script src="quiz.js?v=1b8f9e06"></script>
 </body>
 </html>

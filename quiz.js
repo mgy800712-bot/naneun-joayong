@@ -1389,7 +1389,7 @@ if (typeof document !== 'undefined') {
       return { card: showCard, ride: showRide, match: showMatch, stairs: way => showStairs(0, way), merge: way => showMerge(0, way) }[game]({ leg, mate, win, lose });
     }
     // 첫 지도이거나 한 곳에 도착한 화면
-    const { place, title, link, fact, sky } = leg ?? { ...TRIP[0], fact: '게임 한 판에 한 곳씩, 5분이면 돼용. 중간에 나가도 이어서 할 수 있어용.' };
+    const { place, title, link, picture, fact, sky } = leg ?? { ...TRIP[0], fact: '게임 한 판에 한 곳씩, 5분이면 돼용. 중간에 나가도 이어서 할 수 있어용.' };
     const spot = PLACES.find(({ name }) => name === place);
     const friend = leg && friendOf(leg.friend ?? mate);
     const next = LEGS[i + 1];
@@ -1398,7 +1398,8 @@ if (typeof document !== 'undefined') {
     $('trip-name').textContent = !leg ? '용인 한 바퀴' : leg.friend ? `${friend.name}을 만났어용` : `${friend.name}이 같이 가용`;
     const walk = drawMap($('trip-map'), i + 1, mate);
     $('trip-map').children[i]?.classList.add('new');
-    $('trip-friend').hidden = !leg;
+    $('trip-shot').hidden = !leg;
+    $('trip-shot').style.backgroundImage = `url("${picture ?? `place/${place}.webp`}")`;
     if (leg) $('trip-friend').src = `img/${friend.id}.png`;
     $('trip-place').hidden = !leg;
     $('trip-place').textContent = title ?? place;

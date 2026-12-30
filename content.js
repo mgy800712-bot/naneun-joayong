@@ -337,14 +337,14 @@ const SEASONS = [
 
 // 「시작해용」을 누르면 이어지는 용인 한 바퀴. 한 곳마다 질문에 답하고, 게임 한 판을 하고, 도장과 친구를 받는다.
 // go·story: 그곳으로 떠나기 전의 단추와 이야기. asks: 가는 길에 물을 QUESTIONS 의 번호(0부터, 아홉 개를 모두 한 번씩). sky: 0(아침)~8(밤).
-// place 는 장소 맞히기에 있는 이름 그대로이고, 소개 글 뒤에 fact 가 붙는다. 없는 곳은 title·link 를 적는다. fact 는 확인한 것만 쓴다.
+// place 는 장소 맞히기에 있는 이름 그대로이고, 소개 글 뒤에 fact 가 붙는다. 없는 곳은 title·link·picture 를 적는다. fact 는 확인한 것만 쓴다.
 // road: 지도(bg/map.webp)에서 앞 자리부터 이 자리까지 길동무가 걷는 길. 왼쪽과 위에서 몇 %인지 적고, 끝이 도장 자리다.
 const MATES = ['tteona', 'sinna', 'annyeong']; // 길동무 후보. 계단도 오르니 STARTER 나 CLIMB 에 있는 조아용으로
 const TRIP = [
   { name: '출발', game: 'card', asks: [0, 2], sky: 0, stamp: 'coin',
     road: [[18.8, 25.5]],
     go: '출발해용', story: '여섯 곳에서 도장을 모아용.\n다 모으면 나를 닮은 조아용이 나와용.',
-    title: '용인특례시', link: 'https://itour.yongin.go.kr/',
+    title: '용인특례시', link: 'https://itour.yongin.go.kr/', picture: 'bg/day-tall.webp',
     fact: '용인은 처인구, 기흥구, 수지구로 이루어졌어용. 오늘은 기흥구에서 처인구까지 가 봐용.' },
   { name: '기흥역', game: 'ride', asks: [1], sky: 1, stamp: 'stamp-1', friend: 'art',
     road: [[18.8, 25.5], [26.2, 30.8], [27.3, 36.3], [22.4, 42.9], [13.5, 47.0], [10.4, 52.8], [12.5, 63.4]],
@@ -362,7 +362,7 @@ const TRIP = [
   { name: '열차', game: 'quiz', asks: [3], sky: 6, stamp: 'stamp-4', friend: 'sajin',
     road: [[49.9, 45.0], [58.3, 48.7], [59.6, 54.5], [57.8, 62.7], [60.4, 71.0], [69.9, 75.3]],
     go: '열차에 타용', story: '노을이 져용.\n창밖을 보며 지나온 곳을 떠올려 봐용.',
-    title: '용인경전철', link: 'https://www.ever-line.co.kr/',
+    title: '용인경전철', link: 'https://www.ever-line.co.kr/', picture: 'bg/thumb-ride.webp',
     fact: '기관사 없이 스스로 달리는 열차예용. 기흥역에서 전대·에버랜드역까지 15개 역을 지나용.' },
   { name: '에버랜드', game: 'merge', asks: [7], sky: 8, stamp: 'stamp-5', friend: 'noripark',
     road: [[69.9, 75.3], [81.2, 71.9], [85.9, 63.6], [83.3, 55.3], [75.0, 45.4], [74.2, 38.7], [79.6, 33.1]],
