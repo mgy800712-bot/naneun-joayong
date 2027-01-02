@@ -5,8 +5,8 @@ const fs = require('node:fs');
 const vm = require('node:vm');
 
 const read = name => fs.readFileSync(`${__dirname}/${name}`, 'utf8');
-const { NEWS, QUESTIONS, RESULTS, PLACES, BALLS, ALBUM, SIZES, DEPTH, SMALL, CANDY, STAR, FULL, TRIES, TRIP, MATES, STEPS, STARTER, pick, quizOf, moreOf, cardsOf, CHEERS, FIELD, CELL, HOP, centerOf, colOf, newWalk, laneAt, hitAt, logAt, hopTo, stride, spotOf, newGame, nextOf, drop, tick, CLIMB, SEASONS, POWER, paceOf, turnsAt } = vm.runInNewContext(
-  `${read('content.js')}\n${read('quiz.js')}\n({ NEWS, QUESTIONS, RESULTS, PLACES, BALLS, ALBUM, SIZES, DEPTH, SMALL, CANDY, STAR, FULL, TRIES, TRIP, MATES, STEPS, STARTER, pick, quizOf, moreOf, cardsOf, CHEERS, FIELD, CELL, HOP, centerOf, colOf, newWalk, laneAt, hitAt, logAt, hopTo, stride, spotOf, newGame, nextOf, drop, tick, CLIMB, SEASONS, POWER, paceOf, turnsAt })`);
+const { NEWS, QUESTIONS, RESULTS, PLACES, BALLS, ALBUM, SIZES, DEPTH, SMALL, CANDY, STAR, FULL, TRIES, TRIP, MATES, STEPS, STARTER, POSES, pick, quizOf, moreOf, cardsOf, CHEERS, FIELD, CELL, HOP, centerOf, colOf, newWalk, laneAt, hitAt, logAt, hopTo, stride, spotOf, newGame, nextOf, drop, tick, CLIMB, SEASONS, POWER, paceOf, turnsAt } = vm.runInNewContext(
+  `${read('content.js')}\n${read('quiz.js')}\n({ NEWS, QUESTIONS, RESULTS, PLACES, BALLS, ALBUM, SIZES, DEPTH, SMALL, CANDY, STAR, FULL, TRIES, TRIP, MATES, STEPS, STARTER, POSES, pick, quizOf, moreOf, cardsOf, CHEERS, FIELD, CELL, HOP, centerOf, colOf, newWalk, laneAt, hitAt, logAt, hopTo, stride, spotOf, newGame, nextOf, drop, tick, CLIMB, SEASONS, POWER, paceOf, turnsAt })`);
 
 for (const axis of [0, 1, 2]) {
   assert.equal(QUESTIONS.filter(q => q.axis === axis).length, 3, `갈래 ${axis} 질문은 3개여야 해용`);
@@ -204,6 +204,7 @@ for (let day = 20800; day < 20800 + 64; day += 16) {
     assert(!climb || climb.at(-1) === place && CLIMB.filter(item => climb.includes(item.place)).map(item => item.place).join() === climb.join(), `${name}: 계단이 다른 곳에서 끝나용`);
   }
   for (const id of MATES) assert(ALBUM.some(friend => friend.id === id) && [STARTER, ...CLIMB].some(item => item.id === id), `길동무가 계단을 못 올라용: ${id}`);
+  for (const { id, feet } of Object.values(POSES)) assert(fs.existsSync(`${__dirname}/img/${id}.png`) && feet.length === 3, `자세 그림이 없어용: ${id}`);
 }
 // 파일을 고치면 꼬리표도 바뀌어야, 전에 온 사람의 브라우저가 옛 파일을 섞어 쓰지 않는다.
 for (const file of ['content.js', 'quiz.js']) {

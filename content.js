@@ -285,6 +285,17 @@ const CHAIN = [
 // 「조아용 계단 오르기」에서 10계단마다, 「들길 건너기」에서 20걸음마다 지나는 곳과, 거기서 기다리다 이어서 가는 조아용. 물가에서 시작해 산으로 올라간다.
 // place 는 장소 맞히기에 있는 이름 그대로. stair 는 그곳까지 밟고 가는 계단 그림(stairs/). feet 는 그림 830×552 안에서 발의 가로 자리, 발바닥 높이, 머리부터 발까지의 키.
 const STARTER = { id: 'sinna', feet: [440, 521, 483] };
+// 들길 건너기에서 그때그때 갈아입는 자세. 그림은 고치지 않고 다른 공식 그림으로 바꿔 보여 준다
+const POSES = {
+  walk: { id: 'tteona', feet: [441, 533, 513] },
+  jump: STARTER,
+  laugh: { id: 'kkalkkal', feet: [414, 510, 455] }, // 뛰거나 공중제비를 돌 때, 부딪혔을 때
+  surf: { id: 'surfing', feet: [400, 490, 445] }, // 통나무 위
+  skate: { id: 'skate', feet: [425, 527, 501] }, // 눈썰매 길
+  shy: { id: 'hihi', feet: [370, 503, 451] }, // 무서울 때
+  tube: { id: 'tube', feet: [406, 500, 440] }, // 개울에 빠진 뒤
+  rain: { id: 'ubi', feet: [440, 530, 450] }, // 먹구름에 잡힌 뒤
+};
 const CLIMB = [
   { place: '기흥호수공원', stair: 'wood', id: 'tteona', feet: [441, 533, 513] },
   { place: '동백호수공원', stair: 'log', id: 'kkot', feet: [410, 536, 520] },

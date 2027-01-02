@@ -1244,12 +1244,14 @@ if (typeof document !== 'undefined') {
     let landed = 0; // 마지막으로 내려선 때
     let rush = 0; // 쉬지 않고 이어서 뛴 횟수
     let cheer = -9; // 명소에 닿아 기뻐하기 시작한 때
+    let flip = -9; // 공중제비를 돌기 시작한 때
+    let steps = 0; // 뛸 때마다 자세를 바꾸려고 센다
     let lost; // 진 까닭(why)과 때(at), 튕겨 나갈 쪽(way)
     let bits = []; // 발밑 먼지와 물방울처럼 잠깐 날리는 것들
     let last;
     let hold; // 손가락이 처음 닿은 자리
 
-    sights ??= Object.fromEntries([['log', 'stairs/log.webp'], ['hay', 'stairs/hay.webp'], ['coin', 'bg/coin.webp'], ...[STARTER, ...CLIMB].map(({ id }) => [id, `img/${id}.png`])]
+    sights ??= Object.fromEntries([['log', 'stairs/log.webp'], ['hay', 'stairs/hay.webp'], ['coin', 'bg/coin.webp'], ...[STARTER, ...CLIMB, ...Object.values(POSES)].map(({ id }) => [id, `img/${id}.png`])]
       .map(([name, src]) => [name, Object.assign(new Image(), { src })]));
     $('cross').classList.remove('playing');
     $('cross-end').hidden = true;
@@ -1285,7 +1287,8 @@ if (typeof document !== 'undefined') {
       const { kind } = laneAt(game, game.row);
       rush = clock - landed < 0.32 ? rush + 1 : 0;
       landed = clock;
-      scatter(kind === 'water' ? 6 : 5, DUST[kind]);
+      scatter(8, DUST[kind], { wide: 95, rise: 95, size: 5.5 });
+      if (rush && rush % 5 === 0) flip = clock; // 신나게 이어 가면 공중제비
       if (kind === 'water') ring();
       if (rush > 2) scatter(3, ['#fff'], { wide: 0, rise: 0, fall: 0, life: 0.3, streak: true }); // 이어서 빨리 가면 바람을 가른다
     };
@@ -1320,27 +1323,45 @@ if (typeof document !== 'undefined') {
       const close = lane.kind === 'roll' && itemsAt(lane, game.time).some(({ left, right }) => lane.speed > 0 ? right < game.x && game.x - right < 50 : left > game.x && left - game.x < 50);
       if (close || game.row - game.cam < 0.9) return '~';
     };
+    const LEAPS = [POSES.laugh, POSES.walk, POSES.jump];
+    const poseOf = (lane, part, gone) => { // 움직임을 줄인 폰에서도 길에 맞는 자세는 갈아입는다
+      if (lost) return lost.why === 'water' && gone > 0.45 ? POSES.tube : lost.way ? POSES.laugh : POSES.shy;
+      if (clock - cheer < 1.2) return who;
+      if (clock - flip < 0.45) return POSES.laugh;
+      if (lane.kind === 'water') return POSES.surf;
+      if (lane.kind === 'sled') return POSES.skate;
+      if (!calm && (part < 1 || clock - landed < 0.3)) return LEAPS[steps % LEAPS.length];
+      return fearOf(lane) ? POSES.shy : who;
+    };
     const paintMe = () => {
       const lane = laneAt(game, game.row);
       const part = Math.min(game.hop, 1);
       let x = game.from.x + (game.x - game.from.x) * part;
       const y = groundOf(game.from.row + (game.row - game.from.row) * part);
       const gone = lost ? clock - lost.at : 0;
-      let up = Math.sin(Math.PI * part) * 24;
+      let up = Math.sin(Math.PI * part) * (calm ? 24 : 34);
+      let grow = 1; // 뛰어오르면 가까이 온 듯 조금 커진다
       let turn = 0;
       let high = 0; // 도는 가운데의 높이. 0이면 발바닥
       if (!calm) {
         const side = Math.sign(game.x - game.from.x) * (Math.abs(game.x - game.from.x) > 20);
-        turn = Math.sin(Math.PI * part) * (side ? side * 0.3 : game.row % 2 ? 0.2 : -0.2); // 가는 쪽으로 기울고, 앞으로 갈 때는 좌우로 번갈아 기운다
+        turn = Math.sin(Math.PI * part) * (side ? side * 0.4 : steps % 2 ? 0.26 : -0.26); // 가는 쪽으로 기울고, 앞으로 갈 때는 좌우로 번갈아 기운다
+        grow += Math.sin(Math.PI * part) * 0.16;
         const rest = clock - landed;
+        const spin = (clock - flip) / 0.45;
+        if (spin < 1 && !lost) {
+          turn += spin * spin * (3 - 2 * spin) * Math.PI * 2;
+          up += Math.sin(Math.PI * spin) * 22;
+          high = 31;
+        }
         if (part === 1 && !lost) {
-          if (rest < 0.16) up += Math.sin(rest / 0.16 * Math.PI) * 4; // 내려서면 한 번 통 튄다
-          else if (lane.kind === 'water') turn += Math.sin(clock * 5) * 0.09; // 통나무 위에서 기우뚱
+          if (rest < 0.2) up += Math.sin(rest / 0.2 * Math.PI) * 9; // 내려서면 한 번 통 튄다
+          else if (lane.kind === 'water') turn += Math.sin(clock * 6) * 0.17; // 통나무 위에서 파도타기
           else if (rest > 0.6) { // 기다릴 때는 까딱까딱
-            turn += Math.sin(clock * 4) * 0.1;
-            up += Math.abs(Math.sin(clock * 4)) * 4;
+            turn += Math.sin(clock * 5) * 0.15;
+            up += Math.abs(Math.sin(clock * 5)) * 9;
           }
-          if (fearOf(lane)) x += Math.sin(clock * 70) * 1.3;
+          if (fearOf(lane)) x += Math.sin(clock * 70) * 2;
         }
         const joy = clock - cheer;
         if (joy < 0.35) { // 기다리던 조아용이 뛰어와 자리를 잇는다
@@ -1357,18 +1378,20 @@ if (typeof document !== 'undefined') {
           high = 31;
         }
       }
-      if (lost?.why === 'water' && (calm || gone > 0.6)) return;
+      if (lost?.why === 'water' && calm && gone < 0.45) return;
       if (!lost || lost.why === 'cloud') shape(pen, 'rgb(23 56 46 / .2)', () => pen.ellipse(x, y, Math.max(17 - up / 5, 7), Math.max(6 - up / 14, 3), 0, 0, 7), 0);
       pen.save();
       if (lost?.why === 'water') { // 물에 잠긴 데는 안 보인다
         pen.beginPath();
         pen.rect(-FAR, 0, FAR * 3, y);
         pen.clip();
-        up = -gone * 110;
+        up = calm ? 0 : gone > 0.45 ? Math.min((gone - 0.45) * 330 - 62, Math.sin(clock * 6) * 3) : -gone * 150; // 잠겼다가 튜브를 타고 쑥 떠오른다
+        if (gone > 0.45 && !calm) turn = Math.sin(clock * 5) * 0.12;
       }
       pen.translate(x, y - up - high);
       pen.rotate(turn);
-      paintFriend(pen, who, 0, high, 62);
+      const pose = poseOf(lane, part, gone);
+      paintFriend(pen, sights[pose.id].naturalWidth ? pose : who, 0, high, 62 * grow); // 아직 못 받은 자세는 건너뛴다
       pen.restore();
       if (fearOf(lane) !== '!') return;
       shape(pen, '#fffdf4', () => pen.arc(x + 24, y - up - 66, 12, 0, 7), 2.5);
@@ -1425,6 +1448,8 @@ if (typeof document !== 'undefined') {
       }
       paintBits();
       paintCloud(pen, size.tall - ROW / 2 - (lost?.why === 'cloud' ? Math.min((clock - lost.at) * 4, 1) * 75 : 0), time); // 잡히면 먹구름이 덮친다
+      const pop = lost?.why === 'cloud' ? Math.min((clock - lost.at - 0.3) * (calm ? 99 : 5), 1) : 0;
+      if (pop > 0) paintFriend(pen, POSES.rain, game.x, size.tall - 84 - (calm ? 0 : Math.abs(Math.sin(clock * 5)) * 6), 74 * pop); // 우산을 쓰고 구름 위로 퐁 올라온다
     };
     const puff = () => burst($('track'), `${(size.left + game.x * size.scale) / canvas.width * 100}%`, `${(topOf(game.row) + ROW / 2) / size.tall * 100}%`, ['var(--horn)', '#fff', '#ff7fae', '#3fb4e5']);
     const WHY = { roll: '쿵! 부딪혔어용!', sled: '슝! 눈썰매였어용!', water: '풍덩! 개울에 빠졌어용!', cloud: '먹구름에 잡혔어용!' };
@@ -1454,14 +1479,15 @@ if (typeof document !== 'undefined') {
         $('cross').classList.remove('playing');
         $('cross-end').hidden = false;
         $('again-cross').focus({ preventScroll: true });
-      }, 800);
+      }, lost.way ? 800 : 1300); // 튜브나 우산이 보일 틈까지
     };
     const meet = news => {
       count();
       if (WHY[news]) return finish(news);
       if (news === 'coin') {
         beep(880, 0.12, 0.14);
-        scatter(8, ['#ffd95a', '#fff3c4'], { up: 30, wide: 90, rise: 110 });
+        flip = clock;
+        scatter(12, ['#ffd95a', '#fff3c4'], { up: 30, wide: 120, rise: 140, size: 5.5 });
         scatter(1, [INK], { up: 74, wide: 0, rise: 40, fall: 0, life: 0.7, text: '+1' });
       }
       if (news === 'gate') {
@@ -1493,6 +1519,7 @@ if (typeof document !== 'undefined') {
         if (news) meet(news);
       }
       last = time;
+      if (!calm && !game.going && clock - flip > 2.6) flip = clock; // 시작하기를 기다리며 재주를 부린다
       if (!calm && fearOf(laneAt(game, game.row)) && Math.random() < 0.12) scatter(1, ['#6fc3ee'], { up: 56, wide: 60, rise: 50, size: 3 }); // 식은땀
       fit();
       paint();
@@ -1506,6 +1533,7 @@ if (typeof document !== 'undefined') {
         $('cross-banner').textContent = '';
       }
       if (!hopTo(game, side, ahead)) return;
+      steps++;
       beep(392, 0.07, 0.06);
       navigator.vibrate?.(6);
     };
