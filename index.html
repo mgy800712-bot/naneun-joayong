@@ -53,7 +53,7 @@ body.dusk #scene .dusk, body.night #scene .night { opacity: 1; }
 #scene.park .day { --sky: #c1e2ee; --picture: url(bg/park-day.webp); }
 #scene.park .dusk { --sky: #f6c4b6; --picture: url(bg/park-dusk.webp); }
 #scene.park .night { --sky: #1f285b; --picture: url(bg/park-night.webp); }
-/* 짝 맞추기를 열면 옛 마을로 바뀐다 */
+/* 짝 맞추기, 오늘의 조아용, 들길 건너기를 열면 옛 마을로 바뀐다 */
 #scene.village .day { --sky: #b7dbec; --picture: url(bg/village-day.webp); }
 #scene.village .dusk { --sky: #f7c4b2; --picture: url(bg/village-dusk.webp); }
 #scene.village .night { --sky: #1f2857; --picture: url(bg/village-night.webp); }
@@ -67,8 +67,6 @@ body.dusk #scene .dusk, body.night #scene .night { opacity: 1; }
 #scene.climb .maple { --sky: #fdc4b0; --picture: url(stairs/maple.webp); }
 #scene.climb .snow { --sky: #1d285e; --picture: url(stairs/snow.webp); }
 body:is(.spring, .autumn, .maple, .snow) #scene .spring, body:is(.autumn, .maple, .snow) #scene .autumn, body:is(.maple, .snow) #scene .maple, body.snow #scene .snow { opacity: 1; }
-/* 경전철 태우기는 #plaza 가 승강장 그림을 그린다. 여기는 바깥 색만 맡는다 */
-#scene.station { display: none; }
 /* 넓은 화면에서는 휴대전화 모양 칸 안에서 논다 */
 @media (min-aspect-ratio: 1) {
   body:is(.spring, .autumn, .maple, .snow) #scene, #scene:is(.park, .village, .ride) { inset: -108% calc(50% - 240px) 0; mask-image: none; }
@@ -133,7 +131,7 @@ body.night :is(#ask:not(.quiz) .words, #previous) { color: var(--paper); }
 .shot.match { background-image: url(bg/thumb-match.webp); }
 .shot.quiz { background: url(bg/thumb-quiz.webp) right / cover; }
 .shot.card { background-image: url(bg/thumb-card.webp); }
-.shot.train { background-image: url(bg/thumb-ride.webp); }
+.shot.cross { background-image: url(bg/thumb-cross.webp); }
 .pair { display: flex; gap: 13px; }
 :is(.pair, .games) > * { flex: 1; padding-inline: 4px; font-size: clamp(16px, 4.8vw, 19px); }
 .games { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
@@ -210,7 +208,7 @@ body.night :is(#ask:not(.quiz) .words, #previous) { color: var(--paper); }
 #match .name { font-size: clamp(30px, 9vw, 40px); }
 #match .ground { padding-top: 0; }
 #match .sheet { display: grid; align-content: center; min-height: 130px; padding-block: 12px; }
-body:is(.night, .snow) :is(#found, #match, #merge, #stairs, #ride, #trip) :is(header, .credit, .ground, #stairs-count) { color: var(--paper); }
+body:is(.night, .snow) :is(#found, #match, #merge, #stairs, #cross, #trip) :is(header, .credit, .ground, #stairs-count) { color: var(--paper); }
 /* 오늘의 조아용: 카드 세 장 가운데 하나 */
 #card:not(.picked) :is(.picture, .sheet, #share-card), #card.picked #deck { display: none; }
 #deck { grid-template-columns: repeat(3, 1fr); margin-top: auto; }
@@ -234,11 +232,11 @@ body:is(.night, .snow) :is(#found, #match, #merge, #stairs, #ride, #trip) :is(he
 /* 조아용 합치기. 길이는 모두 통 너비에 견준 값(cqw)이라 화면이 작아도 규칙이 같다. 24와 110은 quiz.js 의 HANG 두 배와 DEPTH */
 #merge { --wide: min(100% - 36px, (100dvh - 214px) / 1.34); align-items: center; }
 #merge > * { width: var(--wide); }
-:is(#merge, #stairs, #ride) header { display: grid; align-items: center; gap: 8px; }
+:is(#merge, #stairs, #cross) header { display: grid; align-items: center; gap: 8px; }
 #merge header { grid-template-columns: 1fr auto 1fr auto; height: 62px; }
-:is(#merge, #stairs, #ride) header p { line-height: 1.15; font-size: 13px; white-space: nowrap; }
+:is(#merge, #stairs, #cross) header p { line-height: 1.15; font-size: 13px; white-space: nowrap; }
 #merge header b { display: block; font: 400 27px/1 Jua, sans-serif; }
-:is(#merge, #stairs, #ride) h2 { font-size: clamp(15px, 5.3vw, 20px); }
+:is(#merge, #stairs, #cross) h2 { font-size: clamp(15px, 5.3vw, 20px); }
 .sound { width: 40px; padding: 6px 0; border-radius: 12px; font-size: 18px; }
 #next-ball { justify-self: end; width: 44px; height: 44px; }
 :is(#next-ball, #guest-ball) { container-type: inline-size; position: relative; }
@@ -284,7 +282,7 @@ body.night #box::before { background: var(--paper); }
 @keyframes points { to { translate: -50% -220%; opacity: 0; } }
 .reveal { position: absolute; z-index: 2; translate: -50% 0; display: grid; justify-items: center; gap: 6px; font: 400 7cqw/1.25 Jua, sans-serif; white-space: pre; text-align: center; color: var(--ink); -webkit-text-stroke: 6px #fff; paint-order: stroke fill; pointer-events: none; animation: reveal 1.3s both; }
 #box .reveal .ball { position: relative; width: 44cqw; -webkit-text-stroke: 0; }
-:is(#box, #cards, #deck, #plaza) .bit { width: 6cqw; height: 6cqw; margin: -3cqw; }
+:is(#box, #cards, #deck) .bit { width: 6cqw; height: 6cqw; margin: -3cqw; }
 .crown { display: block; width: 84px; margin: 0 auto 8px; }
 @keyframes reveal { 0% { scale: 0; } 15% { scale: 1.12; } 22%, 80% { scale: 1; opacity: 1; } 100% { scale: 1; opacity: 0; } }
 #chain { display: grid; grid-template-columns: repeat(11, 1fr); gap: 3px; margin: 28px 0 10px; }
@@ -300,9 +298,9 @@ section > .end { width: min(300px, 86%); }
 .end button { margin-top: 12px; }
 
 /* 조아용 계단 오르기. 한 칸은 quiz.js 의 lay·look 에서 가로 12, 세로 10.5(cqw). 조아용은 가만히 있고 계단이 내려온다 */
-#stairs { height: 100dvh; min-height: 480px; padding: 0 10px; }
-:is(#stairs, #ride) header { grid-template-columns: 1fr auto 1fr; height: 56px; }
-:is(#stairs, #ride) .sound { justify-self: end; }
+:is(#stairs, #cross) { height: 100dvh; min-height: 480px; padding: 0 10px; }
+:is(#stairs, #cross) header { grid-template-columns: 1fr auto 1fr; height: 56px; }
+:is(#stairs, #cross) .sound { justify-self: end; }
 #bar { height: 16px; border: 3px solid var(--ink); border-radius: 99px; background: var(--paper); overflow: hidden; }
 #gauge { height: 100%; background: var(--hill-deep); transform-origin: left; }
 #gauge.low { background: #e0483e; }
@@ -318,57 +316,30 @@ section > .end { width: min(300px, 86%); }
 #hero { position: absolute; left: 50%; bottom: 30%; width: 0; height: 0; }
 #stairs-count { position: absolute; z-index: 1; inset: 12px 0 auto; text-align: center; font: 400 64px/1 Jua, sans-serif; -webkit-text-stroke: 8px rgb(255 255 255 / .75); paint-order: stroke fill; pointer-events: none; }
 body.snow #stairs-count { -webkit-text-stroke-color: #1d285e; }
-#banner { position: absolute; top: 84px; left: 50%; translate: -50% 0; width: max-content; max-width: 90%; padding: 8px 18px; border-radius: 18px; background: var(--paper); font: 400 20px/1.35 Jua, sans-serif; text-align: center; white-space: pre-line; }
-#banner:empty { display: none; }
+.banner { pointer-events: none; position: absolute; top: 84px; left: 50%; translate: -50% 0; width: max-content; max-width: 90%; padding: 8px 18px; border-radius: 18px; background: var(--paper); font: 400 20px/1.35 Jua, sans-serif; text-align: center; white-space: pre-line; }
+.banner:empty { display: none; }
 #pads { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; padding: 10px 0; }
 #pads button { height: 104px; padding: 4px 0 6px; display: grid; justify-items: center; align-content: center; font-size: 21px; line-height: 1.2; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
 #pads img { height: 66px; pointer-events: none; }
-#stairs .ground { margin: 0; padding: 0 0 calc(8px + env(safe-area-inset-bottom)); text-align: center; }
-#stairs .ground a { color: inherit; }
-#stairs .credit { margin-top: 4px; }
-#stairs.playing .ground { visibility: hidden; } /* 빠르게 누르다 처음으로 나가지 않게 */
-#stairs .end { left: 50%; translate: -50% 0; top: 12dvh; }
-#stairs-end .place { margin-top: 12px; text-align: left; font-size: 21px; }
-#stairs-hint { text-align: left; font-size: 15px; line-height: 1.4; }
+:is(#stairs, #cross) .ground { margin: 0; padding: 0 0 calc(8px + env(safe-area-inset-bottom)); text-align: center; }
+:is(#stairs, #cross) .ground a { color: inherit; }
+:is(#stairs, #cross) .credit { margin-top: 4px; }
+:is(#stairs, #cross).playing .ground { visibility: hidden; } /* 빠르게 누르다 처음으로 나가지 않게 */
+:is(#stairs, #cross) .end { left: 50%; translate: -50% 0; top: 12dvh; }
+:is(#stairs-end, #cross-end) .place { margin-top: 12px; text-align: left; font-size: 21px; }
+:is(#stairs-hint, #cross-hint) { text-align: left; font-size: 15px; line-height: 1.4; }
 
-/* 경전철 태우기. 길이는 모두 #plaza 너비에 견준 값(cqw)이고 quiz.js 의 spotAt·seatAt·carAt 과 맞는다. --tall 은 역마다 다른 세로 길이 */
-#ride { padding: 0 10px; overflow: clip; }
-#plaza { container-type: inline-size; position: relative; width: min(100%, max(240px, (100dvh - 188px) * 100 / var(--tall))); aspect-ratio: 100 / var(--tall); margin: 0 auto; }
-/* 승강장 그림은 너비의 .72배 아래에 앞쪽 레일이 있다. 그 레일을 열차 바퀴에 맞춘다 */
-#plaza::before { content: ''; position: absolute; z-index: -1; --wide: min(100vw, 480px); left: calc(50% - var(--wide) / 2); top: calc(32cqw - .72 * var(--wide)); width: var(--wide); height: 200vh; background: var(--floor) var(--station) top / 100% auto no-repeat; }
-#ride { --floor: #f2ceae; --station: url(bg/station-day.webp); }
-body.dusk #ride { --floor: #dda086; --station: url(bg/station-dusk.webp); }
-body.night #ride { --floor: #584963; --station: url(bg/station-night.webp); }
-#ride > :not(#plaza, .end) { position: relative; } /* 승강장 그림보다 앞에 보이게 */
-#ride-train { position: absolute; left: 30cqw; top: 0; width: 56cqw; }
-.sign { position: absolute; top: 1cqw; width: 23cqw; padding: 1cqw 0 1.5cqw; border-radius: 3cqw; background: var(--paper); box-shadow: 0 0 0 .7cqw var(--ink); color: var(--ink); font: 400 4.2cqw/1.3 Jua, sans-serif; text-align: center; }
-.sign .ball { position: relative; display: block; width: 17cqw; margin: auto; }
-.sign.next { left: auto; right: 0; top: 8cqw; width: 12cqw; font-size: 3.2cqw; }
-.sign.next .ball { width: 9cqw; }
-#seats i { position: absolute; top: 45cqw; width: 12.5cqw; aspect-ratio: 1; border: .6cqw dashed var(--ink); border-radius: 50%; background: rgb(255 253 244 / .8); translate: -50% -50%; }
-#plaza-floor { position: absolute; inset: 55cqw 0 0; border-radius: 4cqw; background: rgb(255 253 244 / .72); }
-#plaza-floor i { position: absolute; top: -55cqw; left: 0; aspect-ratio: 1; border-radius: 50%; background: rgb(23 56 46 / .07); }
-#plaza-floor .wall { border-radius: 22%; background: url(bg/plum.webp) center / 74% no-repeat, #8fbf6a; box-shadow: inset 0 0 0 .7cqw var(--ink); }
-#plaza .rider { position: absolute; left: 0; top: 0; width: var(--size); aspect-ratio: 1; padding: 0; border-radius: 50%; background: none; box-shadow: none; touch-action: manipulation; transition: translate .2s, scale .2s; }
-.rider .ball { position: relative; display: block; width: 100%; scale: .86; }
-.rider.free { z-index: 1; }
-.rider.free .ball { scale: 1; box-shadow: inset 0 0 0 2px var(--ink), 0 0 0 .8cqw #fff, 0 1.4cqw 0 .6cqw rgb(23 56 46 / .35); }
-.rider.masked .ball { background: var(--paper) !important; }
-.rider.masked .ball img { display: none; }
-.rider.masked .ball::after { content: '?'; position: absolute; inset: 0; display: grid; place-items: center; font: 400 7cqw/1 Jua, sans-serif; color: var(--ink); }
-#ride .ground { margin: auto 0 0; padding: 6px 0 10px; }
-#ride-tip { min-height: 24px; font-size: 15px; line-height: 1.45; text-align: center; }
-#ride .pair { margin-top: 4px; gap: 8px; }
-#ride .pair > * { padding-block: 10px; font-size: 16px; }
-button:disabled { opacity: .55; cursor: default; }
-#ride .credit { margin-top: 6px; }
-#ride .end { left: 50%; translate: -50% 0; top: 14dvh; }
-#ride-place { margin-top: 10px; text-align: left; font-size: 21px; }
-#ride-hint { text-align: left; font-size: 15px; line-height: 1.4; }
+/* 들길 건너기. 들판 안의 그림은 quiz.js 의 showCross 가 canvas 에 그린다 */
+#track { position: relative; flex: 1; min-height: 0; margin: 8px 0 10px; border: 4px solid var(--ink); border-radius: 20px; overflow: hidden; }
+#meadow { position: absolute; width: 100%; height: 100%; touch-action: none; cursor: pointer; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+#cross .banner { top: 7%; font-size: clamp(15px, 4.7vw, 20px); }
+#hand { position: absolute; left: 50%; bottom: 14%; font-size: 44px; line-height: 1; pointer-events: none; animation: hand .45s ease-in-out infinite alternate; }
+@keyframes hand { to { translate: 0 -14px; } }
+#cross-who { white-space: pre-line; text-wrap: balance; }
 
 .credit { margin-top: 12px; font-size: 13px; text-align: center; }
 
-@media (prefers-reduced-motion: reduce) { :root, body, #scene div, #ask .words, #cards button::before, #world, #scene, .stair.gone { transition: none; } .ring, .points, .reveal, :is(.danger, .parade) #well, .stamps .new, .map li::before { animation: none; } }
+@media (prefers-reduced-motion: reduce) { :root, body, #scene div, #ask .words, #cards button::before, #world, #scene, .stair.gone { transition: none; } .ring, .points, .reveal, :is(.danger, .parade) #well, .stamps .new, .map li::before, #hand { animation: none; } }
 </style>
 </head>
 <body>
@@ -384,7 +355,7 @@ button:disabled { opacity: .55; cursor: default; }
         <a class="button main thumb" href="#trip"><span class="shot day"><img src="img/tteona.png" alt="" style="left: 18%; bottom: 4%; width: 30%"><img src="img/sajin.png" alt="" style="left: 50%; bottom: 4%; width: 30%"><img src="img/daldeongi.png" alt="" style="left: 82%; bottom: 4%; width: 30%"></span><span id="go">시작해용</span></a>
         <div class="games">
           <a class="button thumb" href="#card"><span class="shot card"><img src="img/bokjumeoni.png" alt="" style="left: 75%; bottom: 2%; width: 72%"></span>오늘의 조아용</a>
-          <a class="button thumb" href="#ride"><span class="shot train"><img src="img/noripark.png" alt="" style="left: 24%; bottom: 1%; width: 72%"></span>경전철 태우기</a>
+          <a class="button thumb" href="#cross"><span class="shot cross"><img src="img/sinna.png" alt="" style="left: 50%; bottom: 3%; width: 62%"></span>들길 건너기</a>
           <a class="button thumb" href="#merge"><span class="shot merge"><img src="img/tube.png" alt="" style="left: 54%; bottom: 1%; width: 76%"></span>조아용 합치기</a>
           <a class="button thumb" href="#stairs"><span class="shot stairs"><img src="img/subak.png" alt="" style="left: 51%; bottom: 31%; width: 56%"></span>계단 오르기</a>
           <a class="button thumb" href="#match"><span class="shot match"><img src="img/minsokchon.png" alt="" style="left: 68%; bottom: 24%; width: 43%"></span>짝 맞추기</a>
@@ -558,7 +529,7 @@ button:disabled { opacity: .55; cursor: default; }
       <p id="stairs-count"></p>
       <div id="world" aria-hidden="true"></div>
       <div id="hero"></div>
-      <p id="banner" aria-live="polite"></p>
+      <p id="banner" class="banner" aria-live="polite"></p>
     </div>
     <div id="pads">
       <button id="left"><img src="img/icecream.png" alt="" draggable="false">왼쪽</button>
@@ -603,36 +574,29 @@ button:disabled { opacity: .55; cursor: default; }
     </div>
   </section>
 
-  <section id="ride" hidden>
+  <section id="cross" hidden>
     <header>
-      <p><span id="ride-count"></span><br><span id="ride-left"></span></p>
-      <h2 id="ride-name" tabindex="-1"></h2>
+      <p><span id="cross-count"></span><br><span id="cross-best"></span></p>
+      <h2 tabindex="-1">들길 건너기</h2>
       <button class="sound"></button>
     </header>
-    <div id="plaza" role="group">
-      <p class="sign">이번 열차<span id="ride-now"></span></p>
-      <p class="sign next">다음<span id="ride-next"></span></p>
-      <img id="ride-train" src="bg/train.webp" alt="">
-      <div id="seats" aria-hidden="true"><i style="left: 21cqw"></i><i style="left: 35.5cqw"></i><i style="left: 50cqw"></i><i style="left: 64.5cqw"></i><i style="left: 79cqw"></i></div>
-      <div id="plaza-floor" aria-hidden="true"></div>
+    <div id="track">
+      <canvas id="meadow" role="img" aria-label="조아용이 굴러오는 것을 피하고 통나무를 밟으며 건너는 들판. 화살표 단추로도 움직여용."></canvas>
+      <p id="cross-banner" class="banner" aria-live="polite"></p>
+      <span id="hand" aria-hidden="true">👆</span>
     </div>
     <div class="ground">
-      <p id="ride-tip" aria-live="polite"></p>
-      <div class="pair">
-        <button id="undo"></button>
-        <button id="restart">다시 하기</button>
-        <a class="button" href="#">처음으로</a>
-      </div>
-      <p class="credit">조아용 그림: 용인특례시 (공공누리 제4유형)<br>배경·경전철 그림: AI(Gemini)로 제작</p>
+      <a href="#">처음으로</a>
+      <p class="credit">조아용 그림: 용인특례시 (공공누리 제4유형)<br>배경·물건 그림: AI(Gemini)로 제작</p>
     </div>
-    <div id="ride-end" class="end" hidden>
-      <h3 id="ride-result"></h3>
-      <p id="ride-who"></p>
-      <a id="ride-place" class="place" target="_blank"></a>
-      <p id="ride-hint"></p>
-      <button id="undo-end"></button>
-      <button id="ride-again" class="main"></button>
-      <button id="share-ride"></button>
+    <div id="cross-end" class="end" hidden>
+      <h3 id="cross-why"></h3>
+      <p id="cross-total" class="total"></p>
+      <p id="cross-who"></p>
+      <a id="cross-place" class="place" target="_blank"></a>
+      <p id="cross-hint"></p>
+      <button id="again-cross" class="main">한 번 더!</button>
+      <button id="share-cross"></button>
     </div>
   </section>
 
@@ -651,7 +615,7 @@ button:disabled { opacity: .55; cursor: default; }
     </div>
   </section>
 </main>
-<script src="content.js?v=27714c6d"></script>
-<script src="quiz.js?v=6c4ced65"></script>
+<script src="content.js?v=85ca865f"></script>
+<script src="quiz.js?v=8623ae13"></script>
 </body>
 </html>

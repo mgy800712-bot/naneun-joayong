@@ -192,94 +192,128 @@ const paceOf = n => 0.7 + 3 * n / (n + 180) + n / 300;
 // n번째 계단에서 방향이 바뀌는지. run 은 같은 쪽으로 이어진 칸 수, chance 는 0~1 사이의 아무 수
 const turnsAt = (n, run, chance) => n > 3 && (run >= 6 || chance < Math.min(0.3 + n / 1000, 0.5));
 
-// 경전철 태우기. 맨 윗줄 앞이 타는 곳이고, 빈칸을 지나 거기까지 나올 수 있는 조아용만 움직인다.
-// 이번 열차가 기다리는 조아용은 바로 타고, 아니면 대기 의자에 앉는다. 셋이 타면 떠난다.
-const CAR = 3;
-const SEATS = 5;
-// 역마다 가로, 세로, 조아용 종류, 화분, 얼굴을 가린 조아용의 수와 씨앗. 자동으로 200판씩 해 보고 갈수록 어려운 씨앗을 골랐다:
-// 아무나 눌러도 1역은 다 되고, 8역은 40%, 15역은 3%만 된다. 앞을 살펴 누르면 10역까지 거의 다, 15역은 58%가 된다.
-const STAGES = [
-  [4, 3, 3, 0, 0, 4], [5, 3, 3, 0, 0, 9], [5, 4, 4, 2, 0, 10], [5, 4, 4, 2, 0, 3], [5, 5, 4, 1, 0, 12],
-  [5, 5, 5, 1, 3, 5], [6, 4, 5, 0, 4, 6], [6, 5, 5, 3, 4, 8], [6, 5, 6, 3, 5, 3], [6, 5, 6, 0, 6, 10],
-  [6, 6, 6, 6, 6, 8], [6, 6, 7, 3, 7, 10], [6, 6, 7, 3, 8, 5], [6, 6, 8, 0, 9, 6], [6, 6, 8, 3, 10, 2],
-];
-
-// 빈칸만 지나 맨 윗줄까지 가는 가장 짧은 길. 막혔으면 undefined
-function pathOf({ cols, spots, left }, from) {
-  const paths = [[from]];
-  const seen = new Set([from]);
-  for (const path of paths) {
-    const at = path.at(-1);
-    if (at < cols) return path;
-    for (const next of [at - cols, at % cols ? at - 1 : -1, (at + 1) % cols ? at + 1 : -1, at + cols]) {
-      if (next < 0 || seen.has(next) || !spots.has(next) || left.has(next)) continue;
-      seen.add(next);
-      paths.push([...path, next]);
+// 들길 건너기. 모두 들판 가로를 360으로 본 값이고, 굴러오는 것과 통나무의 자리는 시각만으로 정해져 화면 빠르기와 상관없다.
+const FIELD = 360;
+const COLS = 7;
+const CELL = FIELD / COLS;
+const ROW = 50;
+const GATE = 20; // 몇 걸음마다 용인 명소가 나오는지
+const HOP = 0.11; // 한 칸 뛰는 시간(초)
+const SLED = { speed: 620, long: 300, warn: 1.3 };
+const mod = (a, b) => ((a % b) + b) % b;
+const centerOf = col => (col + 0.5) * CELL;
+const colOf = x => Math.max(0, Math.min(COLS - 1, Math.floor(x / CELL)));
+const newWalk = (random = Math.random) => ({ random, time: 0, lanes: [], plan: [], row: 0, x: centerOf(3), from: { row: 0, x: centerOf(3) }, hop: 1, top: 0, coins: 0, cam: -3, going: false });
+const laneAt = (game, n) => {
+  while (game.lanes.length <= n) game.lanes.push(makeLane(game, game.lanes.length));
+  return game.lanes[n];
+};
+const makeLane = (game, n) => {
+  const { random, plan, lanes } = game;
+  const hard = Math.min(n / 130, 1);
+  const between = (a, b) => a + random() * (b - a);
+  if (n % GATE === 0) { // 명소 앞은 안전한 쉼터
+    plan.length = 0;
+    return { kind: 'grass', blocks: [], gate: n / GATE };
+  }
+  if (!plan.length) {
+    const many = most => 1 + Math.floor(random() * most);
+    const last = lanes.at(-1)?.kind;
+    if (n < 3) plan.push('grass');
+    else if (last !== 'grass') plan.push(...Array(many(2 - hard * 0.6)).fill('grass'));
+    else {
+      const pick = random();
+      if (n > 9 && pick < 0.28) plan.push(...Array(many(1.4 + hard * 2)).fill('water'));
+      else if (n > 6 && pick < 0.46) plan.push(...Array(many(1.2 + hard * 1.4)).fill('sled'));
+      else plan.push(...Array(many(1.2 + hard * 3.4)).fill('roll'));
     }
   }
-}
-
-// 한 명을 내보낸다. 못 나가면 undefined, 나가면 일어난 일을 차례로 돌려준다.
-function send(ride, rider) {
-  const { left, kinds, trains, seats } = ride;
-  const seat = seats.indexOf(undefined);
-  const fits = kinds[rider] === trains[ride.train];
-  if (!left.has(rider) || !pathOf(ride, rider) || (!fits && seat < 0)) return;
-  left.delete(rider);
-  if (!fits) {
-    seats[seat] = rider;
-    return [{ rider, seat }];
+  const kind = plan.shift();
+  const before = lanes.at(-1);
+  const way = before?.kind === kind && before.speed ? -Math.sign(before.speed) : random() < 0.5 ? -1 : 1;
+  const coin = random() < 0.3 && kind !== 'water' && kind !== 'sled' ? Math.floor(random() * COLS) : undefined;
+  if (kind === 'grass') {
+    const blocks = [];
+    if (before?.kind === 'grass' || (before && before.kind !== 'water' && random() < 0.5)) for (let i = 0; i < 2; i++) blocks.push(Math.floor(random() * COLS));
+    return { kind, blocks: n < 3 ? [0, 6] : blocks.filter(col => col !== coin), coin };
   }
-  const events = [{ rider, car: ride.aboard.push(rider) - 1 }];
-  while (ride.aboard.length === CAR) {
-    events.push({ leave: ride.aboard });
-    ride.aboard = [];
-    ride.train++;
-    seats.forEach((rider, i) => {
-      if (rider === undefined || kinds[rider] !== trains[ride.train] || ride.aboard.length === CAR) return;
-      seats[i] = undefined;
-      events.push({ rider, car: ride.aboard.push(rider) - 1 });
-    });
+  if (kind === 'sled') return { kind, way, every: between(5.5, 8) - hard * 1.5, late: between(0, 6) };
+  const items = [];
+  let at = 0;
+  while (at < 620) {
+    const long = kind === 'water' ? between(100, 150) - hard * 18 : random() < 0.22 ? 92 : 56;
+    items.push({ at, long, look: Math.floor(random() * 6) });
+    at += long + (kind === 'water' ? between(42, 80) + hard * 14 : between(150, 260) * (1 - hard * 0.35));
   }
-  return events;
-}
-const freeOf = ride => [...ride.left].filter(rider => pathOf(ride, rider));
-const stuck = ride => ride.left.size > 0 && !ride.seats.includes(undefined) && !freeOf(ride).some(rider => ride.kinds[rider] === ride.trains[ride.train]);
-const rideOf = stage => ({ ...stage, left: new Set(stage.spots), seats: Array(SEATS).fill(), aboard: [], train: 0 });
-
-// 빈 판에서 한 명씩 내보내며 그때그때 누구였는지를 정한다. 그래서 어떤 판이든 그 차례(answer)대로 하면 반드시 풀린다.
-function stageOf(n) {
-  const [cols, rows, variety, walls, masks, seed] = STAGES[n] ?? [...STAGES[10 + n % 5].slice(0, 5), n];
-  let now = seed;
-  const random = count => (now = now * 48271 % 2147483647) % count;
-  const spots = new Set(Array(cols * rows).keys());
-  while (cols * rows - spots.size < walls) { // 화분은 누구도 가두지 않는 자리에만
-    const wall = cols + random(cols * rows - cols);
-    if (!spots.delete(wall)) continue;
-    if ([...spots].some(spot => !pathOf({ cols, spots, left: new Set() }, spot))) spots.add(wall);
+  return { kind, items, loop: at, late: between(0, 600), speed: way * (kind === 'water' ? between(28, 48) + hard * 28 : between(40, 74) + hard * 85), coin };
+};
+// 그 시각에 줄 위에 있는 것들의 왼쪽과 오른쪽 끝
+const itemsAt = (lane, time) => {
+  if (lane.kind === 'sled') {
+    const since = mod(time + lane.late, lane.every) - SLED.warn;
+    if (since < 0 || since > (FIELD + SLED.long) / SLED.speed) return [];
+    const left = lane.way > 0 ? since * SLED.speed - SLED.long : FIELD - since * SLED.speed;
+    return [{ left, right: left + SLED.long }];
   }
-  const count = spots.size / CAR;
-  const trains = shuffle(Array.from({ length: count }, (_, i) => i % variety), seed + 7);
-  const rest = Array(variety).fill(0);
-  trains.forEach(kind => { rest[kind] += CAR; });
-  const kinds = [];
-  const ride = rideOf({ cols, spots, trains, kinds });
-  const answer = [];
-  while (ride.left.size) {
-    const free = freeOf(ride);
-    const rider = free[random(free.length)];
-    const wait = ride.seats.filter(seat => seat !== undefined).length;
-    const later = trains.slice(ride.train + 1, ride.train + 4).filter(kind => kind !== trains[ride.train] && rest[kind]);
-    const kind = later.length && wait < SEATS - 1 && random(2) ? later[random(later.length)] : trains[ride.train];
-    rest[kind]--;
-    kinds[rider] = kind;
-    answer.push(rider);
-    send(ride, rider);
+  return (lane.items ?? []).map(({ at, long, look }) => {
+    const left = mod(at + lane.late + lane.speed * time, lane.loop) - 130;
+    return { left, right: left + long, look };
+  });
+};
+const warnAt = (lane, time) => mod(time + lane.late, lane.every) < SLED.warn + 0.9;
+const hitAt = (lane, x, time) => (lane.kind === 'roll' || lane.kind === 'sled') && itemsAt(lane, time).some(({ left, right }) => x + 12 > left + 7 && x - 12 < right - 7);
+const logAt = (lane, x, time) => itemsAt(lane, time).some(({ left, right }) => x > left - 5 && x < right + 5);
+// 한 칸 움직인다. 막혔으면 false
+const hopTo = (game, side, ahead) => {
+  if (game.hop < 1) {
+    game.next = [side, ahead]; // 뛰는 중에 누른 것은 내려서 바로 한다
+    return true;
   }
-  const stage = { cols, rows, spots, trains, kinds, answer };
-  const front = freeOf(rideOf(stage));
-  return { ...stage, masked: shuffle([...spots].filter(rider => !front.includes(rider)), seed + 7).slice(0, masks) };
-}
+  const row = game.row + ahead;
+  if (row < 0 || row < game.cam - 0.4) return false;
+  const lane = laneAt(game, row);
+  let x = game.x + side * CELL;
+  if (lane.kind !== 'water') {
+    const free = [0, 1, -1].map(add => colOf(x) + add).filter(col => col >= 0 && col < COLS && !lane.blocks?.includes(col));
+    const col = free.find(col => Math.abs(centerOf(col) - x) < CELL * 0.72);
+    if (col === undefined || (laneAt(game, game.row).kind !== 'water' && col !== colOf(x))) return false;
+    x = centerOf(col);
+  }
+  if (x < 6 || x > FIELD - 6) return false;
+  game.from = { row: game.row, x: game.x };
+  Object.assign(game, { row, x, hop: 0, going: true });
+  return true;
+};
+// seconds 만큼 흐른다. 걸음이 늘면 'step', 명소면 'gate', 엽전이면 'coin', 지면 'roll'·'sled'·'water'·'cloud'
+const stride = (game, seconds) => {
+  game.time += seconds;
+  const lane = laneAt(game, game.row);
+  const landed = game.hop < 1 && (game.hop += seconds / HOP) >= 1;
+  if (hitAt(lane, game.x, game.time) && game.hop > 0.5) return lane.kind === 'roll' ? 'roll' : 'sled';
+  if (lane.kind === 'water' && game.hop >= 1) {
+    if (landed && !logAt(lane, game.x, game.time)) return 'water';
+    game.x += lane.speed * seconds;
+    if (game.x < 4 || game.x > FIELD - 4) return 'water';
+  }
+  if (game.going) game.cam += seconds * Math.min(0.42 + game.top / 260, 0.95); // 먹구름이 쫓아온다
+  game.cam += Math.max(0, game.row - 4.2 - game.cam) * Math.min(seconds * 6, 1);
+  if (game.row < game.cam - 0.7) return 'cloud';
+  if (!landed) return;
+  const { next } = game;
+  game.next = undefined;
+  let news;
+  if (game.row > game.top) {
+    game.top = game.row;
+    news = lane.gate ? 'gate' : 'step';
+  }
+  if (lane.coin !== undefined && lane.coin === colOf(game.x)) {
+    lane.coin = undefined;
+    game.coins++;
+    news = 'coin';
+  }
+  if (next) hopTo(game, ...next);
+  return news;
+};
 
 // 용인 한 바퀴의 걸음들: 첫 지도, 그리고 곳마다 질문, 게임, 도착. 다 걸으면 결과가 나온다.
 const LEGS = [...TRIP, HOME];
@@ -299,9 +333,8 @@ if (typeof document !== 'undefined') {
     document.querySelectorAll('main > section').forEach(section => { section.hidden = section.id !== id; });
     $('scene').classList.toggle('raised', id === 'start');
     $('scene').classList.toggle('park', id === 'merge');
-    $('scene').classList.toggle('village', id === 'match' || id === 'card');
+    $('scene').classList.toggle('village', ['match', 'card', 'cross'].includes(id));
     $('scene').classList.toggle('ride', ['found', 'today', 'album'].includes(id) || (id === 'ask' && $('ask').classList.contains('quiz')));
-    $('scene').classList.toggle('station', id === 'ride');
     scrollTo(0, 0);
     $(id).querySelector('[tabindex]').focus({ preventScroll: true });
   };
@@ -344,7 +377,7 @@ if (typeof document !== 'undefined') {
       points: saved.points || 0, // 조아용 합치기에서 가장 높은 점수
       climb: saved.climb || 0, // 계단 오르기에서 가장 높이 오른 계단 수
       lucky: saved.lucky || {}, // 오늘의 조아용: 뽑은 날(day), 고른 자리(pick), 이어서 온 날수(days)
-      ride: saved.ride || 0, // 경전철 태우기에서 지나온 역의 수
+      walked: saved.walked || 0, // 들길 건너기에서 가장 멀리 간 걸음 수
       trip: { at: 0, answers: [], marks: [], tries: 0, ...saved.trip }, // 용인 한 바퀴: 걸음(STEPS 의 번호), 질문의 답, 열차에서 맞혔는지, 이번 게임을 못 깬 횟수, 길동무(mate)
       quiet: !!saved.quiet,
     };
@@ -917,6 +950,14 @@ if (typeof document !== 'undefined') {
     requestAnimationFrame(frame);
   };
 
+  // 판 위에 잠깐 떴다 사라지는 알림
+  const shout = (banner, text) => {
+    banner.textContent = text;
+    banner.animate([{ opacity: 0, scale: 0.6 }, { opacity: 1, scale: 1, offset: 0.12 }, { opacity: 1, offset: 0.8 }, { opacity: 0 }], { duration: 1800, fill: 'forwards' });
+    beep(523, 0.16, 0.3);
+    navigator.vibrate?.(40);
+  };
+
   // 조아용 계단 오르기: 두 단추 모두 한 칸을 오른다. 하나는 가던 쪽으로, 하나는 방향을 바꿔서.
   let climbing; // 지금 하는 판
   const WIDE = 13.5; // 계단 한 칸의 가로, 세로 간격(cqw)
@@ -995,12 +1036,6 @@ if (typeof document !== 'undefined') {
       const { name, from } = seasonAt(n);
       $('scene').querySelector(`.${name}`).style.translate = `0 ${Math.min(y - from, 40)}dvh`; // 오를수록 풍경이 아래로 멀어진다
     };
-    const shout = text => {
-      $('banner').textContent = text;
-      $('banner').animate([{ opacity: 0, scale: 0.6 }, { opacity: 1, scale: 1, offset: 0.12 }, { opacity: 1, offset: 0.8 }, { opacity: 0 }], { duration: 1800, fill: 'forwards' });
-      beep(523, 0.16, 0.3);
-      navigator.vibrate?.(40);
-    };
     const season = () => { document.body.className = seasonAt(n).name; };
     const count = () => {
       $('stairs-count').textContent = n;
@@ -1033,15 +1068,15 @@ if (typeof document !== 'undefined') {
       $('hero').animate([{ translate: '0 0' }, { translate: '0 -5cqw' }, { translate: '0 0' }], 110);
       $('stairs-count').animate([{ scale: 1.2 }, { scale: 1 }], 120);
       if (n % FLOOR) {
-        if (rival && n === rival + 1) return shout('친구를 이겼어용!');
-        if (climb && n === climb + 1) return shout('새 기록이에용!');
+        if (rival && n === rival + 1) return shout($('banner'), '친구를 이겼어용!');
+        if (climb && n === climb + 1) return shout($('banner'), '새 기록이에용!');
         beep((side < 0 ? 294 : 262) * 2 ** ([0, 2, 4, 7, 9][n % 5] / 12), 0.08, 0.07);
         navigator.vibrate?.(6);
         return;
       }
       // 기다리던 조아용이 이어서 오른다
       $('hero').querySelector('.standing').replaceWith(stairs[n].querySelector('.standing'));
-      shout(`${spots[(n / FLOOR - 1) % spots.length].place} 도착!`);
+      shout($('banner'), `${spots[(n / FLOOR - 1) % spots.length].place} 도착!`);
       burst($('field'), '50%', '60%', ['var(--horn)', '#fff', '#ff7fae', '#3fb4e5']);
       season();
       if (n !== goal) return;
@@ -1113,181 +1148,276 @@ if (typeof document !== 'undefined') {
     show('stairs');
   };
 
-  // 경전철 태우기. 자리는 모두 #plaza 의 너비를 100으로 본 값(cqw)이다.
-  const RIDERS = [3, 5, 4, 10, 7, 6, 9, 0]; // 작게 봐도 색이 다른 조아용(합치기 차례의 번호)
-  let riding; // 지금 하는 판
-  const showRide = trip => {
-    const n = trip ? 0 : load().ride;
-    const station = STATIONS[n % STATIONS.length];
-    const lap = Math.floor(n / STATIONS.length);
-    const stage = stageOf(n);
-    const plaza = $('plaza');
-    let ride = riding = rideOf(stage);
-    const game = ride; // 되돌리면 ride 는 바뀌고 game 은 그대로다
-    const hidden = new Set(stage.masked);
-    const past = [];
-    let undos = 3;
-    let line = Promise.resolve(); // 열차가 바뀌는 동안 누른 것은 줄을 섰다가 이어진다
-
-    const CELL = Math.min(17, 94 / stage.cols);
-    const BALL = CELL * 0.88;
-    const spotAt = i => [50 + (i % stage.cols - (stage.cols - 1) / 2) * CELL, 58 + (Math.floor(i / stage.cols) + 0.5) * CELL, 1];
-    const seatAt = i => [50 + (i - 2) * 14.5, 45, 11.5 / BALL];
-    const carAt = i => [[45.5, 58.3, 70.7][i], 13.6, 10.4 / BALL];
-    const css = ([x, y, scale]) => ({ translate: `calc(${x}cqw - 50%) calc(${y}cqw - 50%)`, scale });
-    const alive = () => riding === game && !$('ride').hidden;
-
-    const riders = new Map([...stage.spots].map(i => {
-      const button = document.createElement('button');
-      button.className = 'rider';
-      button.style.setProperty('--size', `${BALL}cqw`);
-      button.append(ballOf(RIDERS[stage.kinds[i]]));
-      button.onclick = () => { line = line.then(() => tap(i)); };
-      return [i, button];
-    }));
-    // 나올 수 있는 조아용은 도드라지고, 가려졌던 얼굴도 그때 보인다
-    const light = () => {
-      const free = freeOf(ride);
-      free.forEach(i => hidden.delete(i));
-      for (const [i, button] of riders) {
-        const { name } = BALLS[RIDERS[stage.kinds[i]]];
-        button.classList.toggle('free', free.includes(i));
-        button.classList.toggle('masked', hidden.has(i));
-        button.ariaLabel = hidden.has(i) ? '아직 안 보이는 조아용' : name;
-        button.ariaDisabled = !free.includes(i);
+  // 들길 건너기. 들판은 canvas 에 그린다.
+  let crossing; // 지금 하는 판
+  let sights; // 들판에 그릴 그림들
+  const INK = '#17382e';
+  const LANES = { grass: '#bfe096', roll: '#e3c48e', water: '#8fd0e6', sled: '#f3f8fd' };
+  const TUBES = ['#ff8a9a', '#ffd95a', '#7cc8f0', '#9bdc8a', '#c9a6ee'];
+  const FAR = 999; // 가로로 넓은 화면에서 들판 양옆까지 칠하는 길이
+  const shape = (pen, fill, draw, line = 3) => {
+    pen.beginPath();
+    draw();
+    pen.fillStyle = fill;
+    pen.fill();
+    if (!line) return;
+    pen.strokeStyle = INK;
+    pen.lineWidth = line;
+    pen.stroke();
+  };
+  // 그림을 아직 못 받았으면 색 판으로 보여서 그대로 놀 수 있다
+  const paintSight = (pen, name, x, y, wide, tall) => {
+    if (sights[name].naturalWidth) return pen.drawImage(sights[name], x, y, wide, tall);
+    pen.fillStyle = '#b9824f';
+    pen.fillRect(x, y, wide, tall);
+  };
+  // 발바닥이 (x, y)에 닿게 세운 조아용
+  const paintFriend = (pen, { id, feet }, x, y, tall) => {
+    const scale = tall / feet[2];
+    if (sights[id].naturalWidth) pen.drawImage(sights[id], x - feet[0] * scale, y - feet[1] * scale, 830 * scale, 552 * scale);
+  };
+  const paintTree = (pen, x, y) => { // 굴러오는 수박과 헷갈리지 않게 뾰족하다
+    shape(pen, '#a5744b', () => pen.rect(x - 4, y + 4, 8, 16), 2.5);
+    for (const low of [8, -6]) {
+      const half = 18 + low / 4;
+      shape(pen, '#3f8f63', () => { pen.moveTo(x, y + low - 22); pen.lineTo(x + half, y + low); pen.lineTo(x - half, y + low); pen.closePath(); }, 2.5);
+    }
+  };
+  const paintBall = (pen, x, y, look) => { // 구르는 수박과 호박
+    const melon = look < 3;
+    pen.save();
+    pen.translate(x, y);
+    pen.rotate(x / 24);
+    shape(pen, melon ? '#57b061' : '#f6a13a', () => pen.arc(0, 0, 23, 0, 7));
+    pen.strokeStyle = melon ? '#2b7a42' : '#cf7420';
+    pen.lineWidth = melon ? 4 : 3;
+    for (const bend of [-26, 0, 26]) {
+      pen.beginPath();
+      pen.moveTo(0, -20);
+      pen.quadraticCurveTo(bend, 0, 0, 20);
+      pen.stroke();
+    }
+    if (!melon) shape(pen, '#5d8f45', () => pen.roundRect(-4, -30, 8, 11, 3), 2.5);
+    pen.restore();
+  };
+  const paintCloud = (pen, y, time) => {
+    for (const [color, low] of [['#5c6680', 0], ['#7c87a3', 13]]) {
+      for (let x = -FAR; x < FAR + FIELD; x += 44) shape(pen, color, () => pen.arc(x + (calm ? 0 : Math.sin(time * 1.6 + x) * 5), y + low + 12, 30, 0, 7), 0);
+      pen.fillRect(-FAR, y + low + 14, FAR * 3, 99);
+    }
+  };
+  const paintLane = (pen, lane, row, y, time) => {
+    pen.fillStyle = lane.kind === 'grass' && row % 2 ? '#b5d98a' : LANES[lane.kind];
+    pen.fillRect(-FAR, y, FAR * 3, ROW + 1);
+    if (lane.kind === 'roll') {
+      pen.fillStyle = '#d3b078';
+      for (let x = -30; x < FIELD + 30; x += 46) pen.fillRect(x + row * 17 % 46, y + 12 + mod(x, 3) * 9, 15, 3);
+    }
+    if (lane.kind === 'water') {
+      pen.strokeStyle = '#d6f1f9';
+      pen.lineWidth = 2.5;
+      for (let n = 0; n < 5; n++) {
+        pen.beginPath();
+        pen.arc(mod(n * 90 + row * 31 + time * lane.speed * 0.6, 450) - 40, y + 36, 9, 0.6, 2.5);
+        pen.stroke();
       }
-    };
-    const signs = () => {
-      const [now, next] = [ride.train, ride.train + 1].map(train => stage.trains[train]);
-      $('ride-now').replaceChildren(...now === undefined ? [] : [ballOf(RIDERS[now])]);
-      $('ride-next').replaceChildren(...next === undefined ? [] : [ballOf(RIDERS[next])]);
-      $('ride-left').textContent = `열차 ${stage.trains.length - ride.train}대 남음`;
-      plaza.ariaLabel = now === undefined ? '' : `이번 열차는 ${BALLS[RIDERS[now]].name} ${CAR}명을 기다려용`;
-    };
-    const lay = () => {
-      for (const [i, button] of riders) {
-        const seat = ride.seats.indexOf(i);
-        const car = ride.aboard.indexOf(i);
-        button.hidden = !ride.left.has(i) && seat < 0 && car < 0;
-        Object.assign(button.style, css(ride.left.has(i) ? spotAt(i) : seat < 0 ? carAt(Math.max(car, 0)) : seatAt(seat)));
-      }
-      light();
-      signs();
-      $('undo').textContent = `되돌리기 ${undos}`;
-      $('undo').disabled = !undos || !past.length;
-    };
-    const tip = text => { $('ride-tip').textContent = text; };
-    const play = (element, steps, options) => element.animate(steps, options).finished.catch(() => {}); // 도중에 다른 화면으로 가면 끊기는데, 그래도 괜찮다
-    const walk = (i, spots) => {
-      const button = riders.get(i);
-      const from = getComputedStyle(button);
-      const steps = [{ translate: from.translate, scale: from.scale }, ...spots.map(css)];
-      Object.assign(button.style, steps.at(-1));
-      return play(button, steps, { duration: calm ? 0 : 90 + 55 * spots.length, easing: 'ease-in-out' });
-    };
-    const roll = async leaving => {
-      const cars = [$('ride-train'), ...leaving.map(i => riders.get(i))];
-      beep(392, 0.12, 0.3);
-      navigator.vibrate?.(25);
-      burst(plaza, '58cqw', '14cqw', ['var(--horn)', '#fff', '#ff7fae', '#3fb4e5']);
-      const time = calm ? 0 : 420;
-      await Promise.all(cars.map(car => play(car, [{ transform: 'none' }, { transform: 'translateX(-110cqw)' }], { duration: time, easing: 'ease-in' })));
-      leaving.forEach(i => { riders.get(i).hidden = true; });
-      signs();
-      if (ride.train === stage.trains.length) return;
-      await play($('ride-train'), [{ transform: 'translateX(110cqw)' }, { transform: 'none' }], { duration: time, easing: 'ease-out' });
-    };
+    }
+    if (lane.kind === 'sled') {
+      pen.fillStyle = '#c9d9ea';
+      for (const low of [15, 35]) pen.fillRect(-FAR, y + low, FAR * 3, 3);
+    }
+  };
+  const showCross = (rival, trip) => { // 여행에서는 첫 명소까지만 간다
+    const canvas = $('meadow');
+    const pen = canvas.getContext('2d');
+    const { walked } = load();
+    const spots = CLIMB.filter(({ place }) => !trip || place === trip.leg.place).map(spotOf);
+    const spotAt = gate => spots[(gate - 1) % spots.length]; // 1번째 명소부터
+    const game = crossing = newWalk();
+    const alive = () => crossing === game && !$('cross').hidden;
+    let who = CLIMB.find(({ id }) => id === trip?.mate) ?? STARTER;
+    let target = rival || walked; // 넘으면 한 번 알려 줄 걸음 수
+    let over = false;
+    let sunk = false;
+    let size = {};
+    let last;
+    let hold; // 손가락이 처음 닿은 자리
 
-    const tap = async i => {
-      if (!alive() || !ride.left.has(i)) return;
-      const path = pathOf(ride, i);
-      const before = { ...ride, left: new Set(ride.left), seats: [...ride.seats], aboard: [...ride.aboard] };
-      const events = send(ride, i);
-      if (!events) {
-        tip(path ? '의자가 꽉 찼어용! 이번 열차 손님을 찾아용.' : '앞이 막혔어용. 하얀 테만 나올 수 있어용.');
-        riders.get(i).animate([{ transform: 'none' }, { transform: 'translateX(5px)' }, { transform: 'translateX(-5px)' }, { transform: 'none' }], 200);
-        beep(170, 0.12, 0.12);
-        return navigator.vibrate?.(35);
-      }
-      past.push(before);
-      light();
-      $('undo').disabled = !undos;
-      tip('');
-      beep(events[0].car === undefined ? 262 : 330 * 2 ** (events[0].car / 6), 0.12, 0.12);
-      const leaves = events.some(({ leave }) => leave);
-      let moves = [];
-      for (const { rider, car, seat, leave } of events) {
-        if (leave) {
-          await Promise.all(moves);
-          moves = [];
-          if (!alive()) return;
-          await roll(leave);
-          if (!alive()) return;
-        } else {
-          moves.push(walk(rider, [...rider === i ? path.slice(1).map(spotAt) : [], car === undefined ? seatAt(seat) : carAt(car)]));
+    sights ??= Object.fromEntries([['log', 'stairs/log.webp'], ['hay', 'stairs/hay.webp'], ['coin', 'bg/coin.webp'], ...[STARTER, ...CLIMB].map(({ id }) => [id, `img/${id}.png`])]
+      .map(([name, src]) => [name, Object.assign(new Image(), { src })]));
+    $('cross').classList.remove('playing');
+    $('cross-end').hidden = true;
+    $('hand').hidden = false;
+    setSky(1);
+    show('cross');
+
+    const fit = () => { // 도중에 화면을 돌려도 맞게
+      const { clientWidth: wide, clientHeight: high } = canvas;
+      if (size.wide === wide && size.high === high) return;
+      const sharp = Math.min(devicePixelRatio, 2);
+      const scale = Math.min(wide / FIELD, high / 470);
+      size = { wide, high, tall: high / scale, scale: scale * sharp, left: (wide - FIELD * scale) / 2 * sharp };
+      canvas.width = wide * sharp;
+      canvas.height = high * sharp;
+    };
+    const topOf = row => size.tall - (row - game.cam + 0.9) * ROW; // 줄의 윗변
+    const count = () => {
+      $('cross-count').textContent = `${game.top}걸음 · 엽전 ${game.coins}개`;
+      $('cross-best').textContent = trip ? `목표 ${GATE}걸음` : !rival ? `최고 ${Math.max(walked, game.top)}걸음` : game.top > rival ? '친구를 이겼어용!' : `친구 ${rival}걸음`;
+    };
+    const paintMe = () => {
+      if (sunk) return;
+      const part = Math.min(game.hop, 1);
+      const x = game.from.x + (game.x - game.from.x) * part;
+      const y = topOf(game.from.row + (game.row - game.from.row) * part) + ROW - 8;
+      shape(pen, 'rgb(23 56 46 / .2)', () => pen.ellipse(x, y, 17, 6, 0, 0, 7), 0);
+      paintFriend(pen, who, x, y - Math.sin(Math.PI * part) * 20, 62);
+    };
+    const paint = () => {
+      const { time } = game;
+      const first = Math.max(0, Math.floor(game.cam) - 2);
+      const end = Math.ceil(game.cam + size.tall / ROW) + 1;
+      pen.setTransform(size.scale, 0, 0, size.scale, size.left, 0);
+      pen.lineJoin = 'round';
+      pen.textAlign = 'center';
+      pen.textBaseline = 'middle';
+      pen.fillStyle = LANES.grass; // 출발점 아래
+      pen.fillRect(-FAR, 0, FAR * 3, size.tall);
+      for (let row = end; row >= first; row--) paintLane(pen, laneAt(game, row), row, topOf(row), time);
+      for (let row = end; row >= first; row--) {
+        const lane = laneAt(game, row);
+        const y = topOf(row);
+        const middle = y + ROW / 2;
+        if (lane.gate) {
+          const spot = spotAt(lane.gate);
+          if (row > game.top) paintFriend(pen, spot, centerOf(5), y + ROW - 6, 66); // 여기서 기다리다 이어서 걷는다
+          pen.font = '19px Jua, sans-serif';
+          const wide = pen.measureText(spot.place).width + 24;
+          const x = Math.max(centerOf(1.4), wide / 2 + 6);
+          shape(pen, '#ffd95a', () => pen.roundRect(x - wide / 2, y + 5, wide, 34, 10));
+          pen.fillStyle = INK;
+          pen.fillText(spot.place, x, y + 23);
         }
+        for (const col of lane.blocks ?? []) paintTree(pen, centerOf(col), middle);
+        if (lane.coin !== undefined) paintSight(pen, 'coin', centerOf(lane.coin) - 13, middle - 13, 26, 26);
+        for (const { left, right, look } of itemsAt(lane, time)) {
+          if (lane.kind === 'water') paintSight(pen, 'log', left, y + 9, right - left, 33);
+          else if (lane.kind === 'sled') TUBES.forEach((color, n) => { // 줄줄이 내려오는 눈썰매 튜브
+            shape(pen, color, () => pen.arc(left + 30 + n * 60, middle, 26, 0, 7));
+            shape(pen, '#fffdf4', () => pen.arc(left + 30 + n * 60, middle, 10, 0, 7));
+          });
+          else if (right - left > 60) paintSight(pen, 'hay', left, y + 7, right - left, 36);
+          else paintBall(pen, (left + right) / 2, middle, look);
+        }
+        if (lane.kind === 'sled' && warnAt(lane, time) && (calm || Math.floor(time * 6) % 2)) { // 눈썰매가 올 쪽
+          const x = lane.way > 0 ? 24 : FIELD - 24;
+          shape(pen, '#e0483e', () => { pen.moveTo(x, middle - 19); pen.lineTo(x + 20, middle + 16); pen.lineTo(x - 20, middle + 16); pen.closePath(); });
+          pen.fillStyle = '#fff';
+          pen.font = '23px Jua, sans-serif';
+          pen.fillText('!', x, middle + 5);
+        }
+        if (row === game.row) paintMe();
       }
-      if (!ride.left.size && ride.train === stage.trains.length) return arrive();
-      if (!stuck(ride)) return;
-      if (!leaves) await Promise.all(moves);
-      if (alive()) finish(false);
+      paintCloud(pen, size.tall - ROW / 2, time);
     };
-    const arrive = () => {
-      save({ ...load(), ride: Math.max(load().ride, n + 1) });
-      for (const x of [20, 50, 80]) burst(plaza, `${x}cqw`, '60cqw', ['var(--horn)', '#fff', '#ff7fae', '#3fb4e5']);
-      [523, 659, 784, 1047].forEach((pitch, i) => setTimeout(() => beep(pitch, 0.14, 0.25), i * 110));
-      if (trip) return trip.win();
-      finish(true);
-    };
-    const finish = won => {
-      const last = won && (n + 1) % STATIONS.length === 0;
-      const next = STATIONS[(n + 1) % STATIONS.length];
-      $('ride-result').textContent = !won ? '의자가 꽉 찼어용!' : last ? '종점까지 다 왔어용!' : `${station.name}역 손님을 다 태웠어용!`;
-      showSpot('ride', won ? `${station.name}역에서 가까운 곳` : `열차가 ${stage.trains.length - ride.train}대 남았어용. ${undos ? '한 수 되돌리거나 ' : ''}다시 해 봐용.`, won && station);
-      $('ride-again').textContent = !won ? '다시 하기' : last ? '기흥역부터 더 어렵게' : `다음은 ${next.name}역`;
-      $('ride-again').onclick = route;
-      $('undo-end').hidden = won || !undos;
-      $('undo-end').textContent = `되돌리기 (${undos}번 남음)`;
-      $('share-ride').hidden = !won;
-      $('share-ride').textContent = '친구에게 자랑하기';
-      $('share-ride').onclick = () => share($('share-ride'), `조아용 경전철 태우기\n${lap ? `${lap + 1}바퀴째, ` : ''}${station.name}역까지 왔어용! (${n % STATIONS.length + 1} / ${STATIONS.length})\n너는 어디까지 갈 수 있어용?\n`);
-      setTimeout(() => {
+    const puff = () => burst($('track'), `${(size.left + game.x * size.scale) / canvas.width * 100}%`, `${(topOf(game.row) + ROW / 2) / size.tall * 100}%`, ['var(--horn)', '#fff', '#ff7fae', '#3fb4e5']);
+    const WHY = { roll: '쿵! 부딪혔어용!', sled: '슝! 눈썰매였어용!', water: '풍덩! 개울에 빠졌어용!', cloud: '먹구름에 잡혔어용!' };
+    const finish = why => {
+      const { top, coins } = game;
+      const gate = Math.floor(top / GATE);
+      over = true;
+      sunk = why === 'water';
+      if (!trip && top > walked) save({ ...load(), walked: top });
+      puff();
+      if (!calm) $('track').animate([{ translate: '0 0' }, { translate: '8px 0' }, { translate: '-8px 0' }, { translate: '4px 0' }, { translate: '0 0' }], 300);
+      beep(150, 0.16, 0.35);
+      navigator.vibrate?.(90);
+      const more = !rival ? `${spotAt(gate + 1).place}까지 ${GATE - top % GATE}걸음!` : top > rival ? '친구를 이겼어용!' : `친구를 이기려면 ${rival - top + 1}걸음 더!`;
+      $('cross-why').textContent = WHY[why];
+      $('cross-total').textContent = `${top}걸음`;
+      showSpot('cross', `${!trip && top > walked ? '새 기록이에용!\n' : ''}${coins ? `엽전 ${coins}개를 주웠어용.\n` : ''}${more}`, gate ? spotAt(gate) : undefined);
+      if (trip) trip.lose($('share-cross'));
+      else challenge($('share-cross'), 'cross', top, `조아용 들길 건너기 ${top}걸음!`);
+      setTimeout(() => { // 빠르게 누르던 손가락이 단추를 잘못 누르지 않게 조금 뒤에 연다
         if (!alive()) return;
-        $('ride-end').hidden = false;
-        $('ride-again').focus({ preventScroll: true });
-      }, won ? 700 : 300);
+        $('cross').classList.remove('playing');
+        $('cross-end').hidden = false;
+        $('again-cross').focus({ preventScroll: true });
+      }, 800);
     };
-    const undo = () => {
-      line = line.then(() => {
-        if (!alive() || !undos || !past.length) return;
-        undos--;
-        ride = past.pop();
-        $('ride-end').hidden = true;
-        tip('');
-        lay();
-      });
+    const meet = news => {
+      count();
+      if (WHY[news]) return finish(news);
+      if (news === 'coin') beep(880, 0.12, 0.14);
+      if (news === 'gate') {
+        const spot = spotAt(game.top / GATE);
+        shout($('cross-banner'), `${spot.place} 도착!`);
+        puff();
+        if (trip) {
+          over = true;
+          return trip.win();
+        }
+        who = spot;
+      }
+      if (trip || !target || game.top <= target) return;
+      target = 0;
+      shout($('cross-banner'), rival ? '친구를 이겼어용!' : '새 기록이에용!');
+    };
+    const frame = time => {
+      if (!alive()) return;
+      // 다른 창을 보고 와도 한꺼번에 흐르지 않게 하고, 느린 화면에서는 잘게 나눠 센다
+      for (let left = Math.min((time - (last ?? time)) / 1000, 0.1); left > 0 && !over; left -= 1 / 60) {
+        const news = stride(game, Math.min(left, 1 / 60));
+        if (news) meet(news);
+      }
+      last = time;
+      fit();
+      paint();
+      if (!over) requestAnimationFrame(frame);
+    };
+    const move = (side, ahead) => {
+      if (over || !alive()) return;
+      if (!game.going) {
+        $('cross').classList.add('playing');
+        $('hand').hidden = true;
+        $('cross-banner').textContent = '';
+      }
+      if (!hopTo(game, side, ahead)) return;
+      beep(392, 0.07, 0.06);
+      navigator.vibrate?.(6);
     };
 
-    $('ride-count').textContent = trip ? '용인 한 바퀴' : `${lap ? `${lap + 1}바퀴 ` : ''}${n % STATIONS.length + 1} / ${STATIONS.length}역`;
-    $('ride-name').textContent = `${station.name}역`;
-    plaza.style.setProperty('--tall', 60 + stage.rows * CELL);
-    $('plaza-floor').replaceChildren(...Array.from({ length: stage.cols * stage.rows }, (_, i) => {
-      const spot = document.createElement('i');
-      if (!stage.spots.has(i)) spot.className = 'wall';
-      spot.style.cssText = `width: ${BALL}cqw; translate: ${css(spotAt(i)).translate}`;
-      return spot;
-    }));
-    plaza.querySelectorAll('.rider, .bit').forEach(element => element.remove());
-    plaza.append(...riders.values());
-    $('undo').onclick = $('undo-end').onclick = undo;
-    $('restart').onclick = route;
-    $('ride-end').hidden = true;
-    preload('train', 'plum');
-    tip(n ? '' : '왼쪽 팻말의 조아용 셋을 찾아 눌러용. 다른 조아용은 의자 다섯 개에서 기다려용.');
-    if (n === 5) tip('물음표는 길이 열리면 누구인지 보여용.');
-    setSky([1, 1, 1, 1, 1, 5, 6, 6, 7, 7, 8, 8, 8, 8, 8][n % STATIONS.length]);
-    lay();
-    show('ride');
+    canvas.onpointerdown = event => {
+      if (!event.isPrimary) return;
+      canvas.setPointerCapture(event.pointerId);
+      hold = { x: event.clientX, y: event.clientY };
+    };
+    canvas.onpointermove = event => { // 손을 떼기 전에 민 쪽으로 바로 간다
+      if (!hold || !event.isPrimary) return;
+      const [x, y] = [event.clientX - hold.x, event.clientY - hold.y];
+      if (Math.max(Math.abs(x), Math.abs(y)) < 20) return;
+      hold = undefined;
+      if (Math.abs(x) > Math.abs(y)) move(Math.sign(x), 0);
+      else move(0, y < 0 ? 1 : -1);
+    };
+    canvas.onpointerup = event => {
+      audio?.resume(); // 아이폰은 눌렀다 뗀 다음에야 소리를 허락한다
+      if (!hold || !event.isPrimary) return;
+      hold = undefined;
+      move(0, 1);
+    };
+    canvas.onpointercancel = () => { hold = undefined; };
+    $('cross').onkeydown = event => {
+      const way = { ArrowUp: [0, 1], ArrowDown: [0, -1], ArrowLeft: [-1, 0], ArrowRight: [1, 0] }[event.key];
+      if (!way || over) return;
+      event.preventDefault();
+      if (!event.repeat) move(...way);
+    };
+
+    $('cross-banner').getAnimations().forEach(animation => animation.cancel());
+    $('cross-banner').textContent = `${rival ? `친구는 ${rival}걸음을 갔어용!\n` : trip ? `${GATE}걸음만 가면 ${trip.leg.place}!\n` : ''}톡 누르면 앞으로, 옆으로 밀면 옆으로.\n굴러오는 것을 피하고 통나무를 밟아용.\n머뭇거리면 먹구름이 쫓아와용!`;
+    count();
+    requestAnimationFrame(frame);
   };
 
   const showSound = () => {
@@ -1386,7 +1516,7 @@ if (typeof document !== 'undefined') {
           showTrip();
         };
       };
-      return { card: showCard, ride: showRide, match: showMatch, stairs: way => showStairs(0, way), merge: way => showMerge(0, way) }[game]({ leg, mate, win, lose });
+      return { card: showCard, cross: way => showCross(0, way), match: showMatch, stairs: way => showStairs(0, way), merge: way => showMerge(0, way) }[game]({ leg, mate, win, lose });
     }
     // 첫 지도이거나 한 곳에 도착한 화면
     const { place, title, link, photo, by, from, fact, sky } = leg ?? { ...TRIP[0], fact: '게임 한 판에 한 곳씩, 5분이면 돼용. 중간에 나가도 이어서 할 수 있어용.' };
@@ -1452,9 +1582,8 @@ if (typeof document !== 'undefined') {
     if (hash === 'album') return showAlbum();
     if (hash === 'match') return showMatch();
     if (hash === 'card') return showCard();
-    if (hash === 'ride') return showRide();
-    const [, game, rival] = /^(merge|stairs)(?:-(\d{1,6}))?$/.exec(hash) || [];
-    if (game) return (game === 'merge' ? showMerge : showStairs)(Number(rival) || 0);
+    const [, game, rival] = /^(merge|stairs|cross)(?:-(\d{1,6}))?$/.exec(hash) || [];
+    if (game) return { merge: showMerge, stairs: showStairs, cross: showCross }[game](Number(rival) || 0);
     const { at } = load().trip;
     $('go').textContent = at && STEPS[at] ? `이어서 여행해용 (도장 ${STEPS.slice(0, at).filter(({ game }) => game).length}개)` : '시작해용';
     setSky(1);
@@ -1480,6 +1609,7 @@ if (typeof document !== 'undefined') {
   $('again').onclick = route;
   $('again-merge').onclick = route;
   $('again-stairs').onclick = route;
+  $('again-cross').onclick = route;
   document.querySelectorAll('.sound').forEach(button => {
     button.onclick = () => {
       const state = load();

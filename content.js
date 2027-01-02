@@ -265,31 +265,6 @@ const CHEERS = {
   annyeong: '먼저 인사해 봐용. 좋은 사람을 만날 거예용.',
 };
 
-// 「경전철 태우기」의 에버라인 15개 역 차례와, 역에서 가까운 곳(용인관광 누리집 지도에서 잰 거리로 골랐다).
-// place 가 장소 맞히기에 있으면 주소와 소개는 거기 것을 쓴다.
-const STATIONS = [
-  { name: '기흥', place: '백남준아트센터' },
-  { name: '강남대', place: '구갈레스피아공원' },
-  { name: '지석', place: '구갈레스피아 맨발길', link: 'https://itour.yongin.go.kr/map?poiId=TV_0024',
-    hint: '황토와 화산석을 맨발로 밟으며 걷는 산책길이에용.' },
-  { name: '어정', place: '동백호수공원' },
-  { name: '동백', place: '알토이미술관' },
-  { name: '초당', place: '용인어린이상상의숲' },
-  { name: '삼가', place: '용인미르스타디움' },
-  { name: '시청·용인대', place: '행정타운 맨발걷기길', link: 'https://itour.yongin.go.kr/map?poiId=TV_0026',
-    hint: '용인시청 옆 석성산 자락을 맨발로 걷는 길이에용.' },
-  { name: '명지대', place: '번암근린공원' },
-  { name: '김량장', place: '노고봉' },
-  { name: '용인중앙시장', place: '용인중앙시장', link: 'https://itour.yongin.go.kr/map?poiId=SP_0005',
-    hint: '사람 냄새 나는 전통시장이에용. 구경도 하고 맛있는 것도 먹어용.' },
-  { name: '고진', place: '세리팍 위드 용인' },
-  { name: '보평', place: '유방도시숲', link: 'https://itour.yongin.go.kr/map?poiId=TV_0029',
-    hint: '산책하며 쉬어 가는 작은 도시숲이에용.' },
-  { name: '둔전', place: '수풀로 영문리', link: 'https://itour.yongin.go.kr/map?poiId=TV_0097',
-    hint: '물과 풀숲이 만나는 생태공원이에용.' },
-  { name: '전대·에버랜드', place: '에버랜드' },
-];
-
 // 「조아용 합치기」에 나오는 차례. 작은 것부터 큰 것까지이고, 같은 것 둘이 닿으면 다음 것이 된다.
 // fit 은 그림을 온전히 감싸는 원의 한가운데와 반지름(그림 830×552 안의 자리), color 는 그 뒤에 깔 동그라미 색.
 const CHAIN = [
@@ -307,7 +282,7 @@ const CHAIN = [
   { id: 'noripark', color: '#ff7fae', fit: [391, 280, 265] },
 ];
 
-// 「조아용 계단 오르기」에서 10계단마다 지나는 곳과, 거기서 기다리다 이어서 오르는 조아용. 물가에서 시작해 산으로 올라간다.
+// 「조아용 계단 오르기」에서 10계단마다, 「들길 건너기」에서 20걸음마다 지나는 곳과, 거기서 기다리다 이어서 가는 조아용. 물가에서 시작해 산으로 올라간다.
 // place 는 장소 맞히기에 있는 이름 그대로. stair 는 그곳까지 밟고 가는 계단 그림(stairs/). feet 는 그림 830×552 안에서 발의 가로 자리, 발바닥 높이, 머리부터 발까지의 키.
 const STARTER = { id: 'sinna', feet: [440, 521, 483] };
 const CLIMB = [
@@ -348,9 +323,9 @@ const TRIP = [
     title: '용인특례시', link: 'https://itour.yongin.go.kr/',
     photo: '사진/용인 시내.webp', by: '한국관광공사 (공공누리 제1유형)', from: 'https://conlab.visitkorea.or.kr/',
     fact: '용인은 처인구, 기흥구, 수지구로 이루어졌어용. 오늘은 기흥구에서 처인구까지 가 봐용.' },
-  { name: '기흥역', game: 'ride', asks: [1], sky: 1, stamp: 'stamp-1', friend: 'art',
+  { name: '기흥역', game: 'cross', asks: [1], sky: 1, stamp: 'stamp-1', friend: 'art',
     road: [[18.8, 25.5], [26.2, 30.8], [27.3, 36.3], [22.4, 42.9], [13.5, 47.0], [10.4, 52.8], [12.5, 63.4]],
-    go: '기흥역으로 가용', story: '기흥역에 손님이 가득해용.\n모두 열차에 태우면 출발해용!',
+    go: '기흥역으로 가용', story: '기흥역에서 내리면 들길이 나와용.\n백남준아트센터까지 건너가용!',
     photo: '사진/백남준아트센터.webp', by: '한국관광공사 (공공누리 제1유형)', from: 'https://conlab.visitkorea.or.kr/',
     place: '백남준아트센터', fact: '백남준은 이곳을 「백남준이 오래 사는 집」이라고 불렀어용.' },
   { name: '민속촌', game: 'match', asks: [4], sky: 2, stamp: 'stamp-2', friend: 'minsokchon',

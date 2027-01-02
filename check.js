@@ -5,8 +5,8 @@ const fs = require('node:fs');
 const vm = require('node:vm');
 
 const read = name => fs.readFileSync(`${__dirname}/${name}`, 'utf8');
-const { NEWS, QUESTIONS, RESULTS, PLACES, BALLS, ALBUM, SIZES, DEPTH, SMALL, CANDY, STAR, FULL, TRIES, TRIP, MATES, STEPS, STARTER, pick, quizOf, moreOf, cardsOf, CHEERS, STATIONS, STAGES, SEATS, CAR, stageOf, rideOf, freeOf, send, stuck, spotOf, newGame, nextOf, drop, tick, CLIMB, SEASONS, POWER, paceOf, turnsAt } = vm.runInNewContext(
-  `${read('content.js')}\n${read('quiz.js')}\n({ NEWS, QUESTIONS, RESULTS, PLACES, BALLS, ALBUM, SIZES, DEPTH, SMALL, CANDY, STAR, FULL, TRIES, TRIP, MATES, STEPS, STARTER, pick, quizOf, moreOf, cardsOf, CHEERS, STATIONS, STAGES, SEATS, CAR, stageOf, rideOf, freeOf, send, stuck, spotOf, newGame, nextOf, drop, tick, CLIMB, SEASONS, POWER, paceOf, turnsAt })`);
+const { NEWS, QUESTIONS, RESULTS, PLACES, BALLS, ALBUM, SIZES, DEPTH, SMALL, CANDY, STAR, FULL, TRIES, TRIP, MATES, STEPS, STARTER, pick, quizOf, moreOf, cardsOf, CHEERS, FIELD, CELL, HOP, centerOf, colOf, newWalk, laneAt, hitAt, logAt, hopTo, stride, spotOf, newGame, nextOf, drop, tick, CLIMB, SEASONS, POWER, paceOf, turnsAt } = vm.runInNewContext(
+  `${read('content.js')}\n${read('quiz.js')}\n({ NEWS, QUESTIONS, RESULTS, PLACES, BALLS, ALBUM, SIZES, DEPTH, SMALL, CANDY, STAR, FULL, TRIES, TRIP, MATES, STEPS, STARTER, pick, quizOf, moreOf, cardsOf, CHEERS, FIELD, CELL, HOP, centerOf, colOf, newWalk, laneAt, hitAt, logAt, hopTo, stride, spotOf, newGame, nextOf, drop, tick, CLIMB, SEASONS, POWER, paceOf, turnsAt })`);
 
 for (const axis of [0, 1, 2]) {
   assert.equal(QUESTIONS.filter(q => q.axis === axis).length, 3, `갈래 ${axis} 질문은 3개여야 해용`);
@@ -121,39 +121,80 @@ for (let day = 20800; day < 20800 + 64; day += 16) {
   }
   assert.equal(new Set(friends).size, 48, '16일 동안 같은 조아용이 카드에 두 번 나오면 안 돼용');
 }
-assert.equal(STATIONS.length, STAGES.length, '역과 판의 수가 달라용');
-for (const station of STATIONS) assert(spotOf(station).link?.startsWith('https://') && spotOf(station).hint, `${station.name}역: 가까운 곳의 주소나 소개가 없어용`);
 {
-  // 정답대로 하면 모든 판이 풀리는지, 아무나 눌러도 되는 판에서 살펴야 하는 판으로 어려워지는지 본다
-  let seed = 7;
-  const random = count => (seed = seed * 48271 % 2147483647) % count;
-  const wins = [];
-  for (let n = 0; n < 45; n++) {
-    const stage = stageOf(n);
-    const ride = rideOf(stage);
-    assert(stage.spots.size % CAR === 0 && stage.answer.every(rider => !stuck(ride) && send(ride, rider)) && ride.left.size === 0 && ride.train === stage.trains.length, `${n + 1}번째 판이 안 풀려용`);
-    if (n >= STAGES.length) continue;
-    let won = 0;
-    for (let t = 0; t < 40; t++) {
-      const game = rideOf(stage);
-      while (game.left.size && !stuck(game)) {
-        const free = freeOf(game);
-        const good = free.filter(rider => game.kinds[rider] === game.trains[game.train]);
-        const pool = good.length ? good : free;
-        send(game, pool[random(pool.length)]);
-        assert(game.seats.length === SEATS && game.aboard.length < CAR, '의자나 열차에 너무 많이 탔어용');
+  // 들길 건너기를 think 초마다 한 번씩 살피는 사람처럼 건너 본다. slip 이 클수록 때를 잘못 본다
+  let seed = 11;
+  const random = () => (seed = seed * 48271 % 2147483647) / 2147483647;
+  const DEAD = ['roll', 'sled', 'water', 'cloud'];
+  const cross = (think, slip, fps) => {
+    const game = newWalk(random);
+    const safe = (row, x, now) => {
+      if (row < 0 || x < 10 || x > FIELD - 10) return false;
+      const lane = laneAt(game, row);
+      if (lane.blocks?.includes(colOf(x))) return false;
+      if (lane.kind === 'water') return [-6, 0, 6].every(far => logAt(lane, x + far, now + HOP)) && x + lane.speed * 0.6 > 15 && x + lane.speed * 0.6 < FIELD - 15;
+      for (let wait = HOP * 0.4; wait < think + 0.3; wait += 0.04) if (hitAt(lane, x, now + wait)) return false;
+      return true;
+    };
+    let t = 0;
+    for (let next = 0.5; t < 300; t += 1 / fps) {
+      if (t >= next && game.hop >= 1) {
+        next = t + think * (0.7 + random() * 0.6);
+        const now = game.time + (random() - 0.5) * slip;
+        const [here, ahead] = [laneAt(game, game.row), laneAt(game, game.row + 1)];
+        if (safe(game.row + 1, ahead.kind === 'water' ? game.x : centerOf(colOf(game.x)), now) || random() < slip * 0.12) hopTo(game, 0, 1);
+        else {
+          const stay = here.kind === 'water' ? game.x + here.speed > 12 && game.x + here.speed < FIELD - 12 : safe(game.row, game.x, now);
+          const way = (!stay || ahead.blocks?.includes(colOf(game.x))) && [[1, 0], [-1, 0], [0, -1]].filter(([side, up]) => safe(game.row + up, game.x + side * CELL, now)).sort(() => random() - 0.5)[0];
+          if (way) hopTo(game, ...way);
+        }
       }
-      won += !game.left.size;
+      const news = stride(game, 1 / fps);
+      assert(game.x > -20 && game.x < FIELD + 20 && game.row >= 0, '조아용이 들판을 벗어났어용');
+      if (DEAD.includes(news)) break;
     }
-    wins.push(won);
-  }
-  assert(wins[0] === 40 && wins[1] >= 32 && wins.slice(-4).every(won => won < 24), `경전철 태우기가 너무 쉽거나 어려워용: ${wins}`);
+    return { t, top: game.top };
+  };
+  const middle = list => list.sort((a, b) => a - b)[list.length >> 1];
+  const [good, usual, poor, rough] = [[0.16, 0.1, 60], [0.28, 0.35, 60], [0.45, 0.8, 60], [0.28, 0.35, 20]].map(how => middle(Array.from({ length: 200 }, () => cross(...how).top)));
+  const told = JSON.stringify({ 익숙: good, 보통: usual, 서툼: poor, 초당20장: rough });
+  if (process.argv[2]) console.log('들길 건너기 걸음', told);
+  assert(good > 30 && good < 90 && usual > 10 && usual < 30 && poor < usual, `들길 건너기가 너무 쉽거나 어려워용: ${told}`);
+  assert(rough > usual * 0.6 && rough < usual * 1.6, `느린 화면에서 들길 건너기의 난이도가 달라져용: ${told}`);
+
+  // 정해 둔 줄 위에서 한 번 뛰고 첫 소식을 듣는다
+  const meet = (lane, seconds = 9, move = true) => {
+    const game = newWalk(random);
+    game.lanes = [{ kind: 'grass', blocks: [] }, lane, ...Array.from({ length: 12 }, () => ({ kind: 'grass', blocks: [] }))];
+    if (move) hopTo(game, 0, 1);
+    for (let t = 0; t < seconds; t += 1 / 60) {
+      const news = stride(game, 1 / 60);
+      if (news) return [news, game.top];
+    }
+    return [undefined, game.top];
+  };
+  const row = (kind, items, speed = 0) => ({ kind, items, speed, loop: 700, late: 0 });
+  assert.deepEqual(meet({ kind: 'grass', blocks: [] }), ['step', 1]);
+  assert.deepEqual(meet({ kind: 'grass', blocks: [], gate: 1 }), ['gate', 1]);
+  assert.deepEqual(meet({ kind: 'grass', blocks: [], coin: 3 }), ['coin', 1]);
+  assert.deepEqual(meet({ kind: 'grass', blocks: [3] }, 1), [undefined, 0], '나무를 뚫고 지나가면 안 돼용');
+  assert.deepEqual(meet(row('roll', [{ at: 280, long: 56 }])), ['roll', 0]);
+  assert.deepEqual(meet(row('water', [])), ['water', 0]);
+  assert.deepEqual(meet(row('water', [{ at: 260, long: 120 }])), ['step', 1]);
+  assert.deepEqual(meet({ kind: 'grass', blocks: [] }, 20, false), [undefined, 0], '첫 걸음을 떼기 전에는 먹구름이 오면 안 돼용');
+  const late = newWalk(random);
+  late.lanes = Array.from({ length: 20 }, () => ({ kind: 'grass', blocks: [] }));
+  hopTo(late, 0, 1);
+  let end;
+  for (let t = 0; t < 20 && end !== 'cloud'; t += 1 / 60) end = stride(late, 1 / 60);
+  assert.equal(end, 'cloud', '머뭇거리면 먹구름이 와야 해용');
 }
 {
   // 용인 한 바퀴: 질문 아홉 개를 한 번씩, 게임 여섯 개를 한 판씩 지난다
   const asks = STEPS.map(({ ask }) => ask).filter(ask => ask !== undefined);
   assert.deepEqual([...asks].sort(), [...QUESTIONS.keys()], '여행에서 질문 아홉 개를 한 번씩 모두 물어야 해용');
   assert.equal(new Set(TRIP.map(({ game }) => game)).size, 6, '여행에서 여섯 게임을 한 번씩 지나야 해용');
+  assert(CLIMB.some(({ place }) => place === TRIP.find(({ game }) => game === 'cross').place) && CLIMB.every(({ place }) => PLACES.some(({ name }) => name === place)), '들길 끝에서 기다릴 조아용이나 장소 소개가 없어용');
   for (const [i, { name, go, story, fact, stamp, place, title, link, photo, by, from, friend, climb, road }] of TRIP.entries()) {
     assert(name && go && story && fact && fs.existsSync(`${__dirname}/bg/${stamp}.webp`), `${name}: 여행 글이나 도장이 없어용`);
     assert(place ? PLACES.some(item => item.name === place) : title && link.startsWith('https://'), `${name}: 장소가 없어용`);
