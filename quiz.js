@@ -320,6 +320,7 @@ const LEGS = [...TRIP, HOME];
 const STEPS = [{ i: -1 }, ...LEGS.flatMap(({ asks, game }, i) => [...asks.map(ask => ({ i, ask })), ...game ? [{ i, game }, { i }] : []])];
 
 if (typeof document !== 'undefined') {
+  CanvasRenderingContext2D.prototype.roundRect ??= function (x, y, w, h) { this.rect(x, y, w, h); }; // 옛 폰에는 없어서 게임이 멈춘다
   const $ = id => document.getElementById(id);
 
   const SKY = ['day', 'day', 'day', 'day', 'day', 'dusk', 'dusk', 'dusk', 'night'];
@@ -973,7 +974,7 @@ if (typeof document !== 'undefined') {
     image.style.cssText = `width: ${830 * scale}cqw; margin-left: ${-x * scale}cqw; margin-bottom: ${(bottom - 552) * scale}cqw`;
     return image;
   };
-  const seasonAt = n => SEASONS.findLast(({ from }) => n >= from);
+  const seasonAt = n => SEASONS.filter(({ from }) => n >= from).pop();
   const level = () => SEASONS.forEach(({ name }) => { $('scene').querySelector(`.${name}`).style.translate = ''; });
   let pictures;
   // 계단 그림을 한꺼번에 미리 받는다. 다 받기 전이나 못 받았을 때는 색 판으로 보여서 그대로 오를 수 있다
@@ -1238,8 +1239,13 @@ if (typeof document !== 'undefined') {
     let who = CLIMB.find(({ id }) => id === trip?.mate) ?? STARTER;
     let target = rival || walked; // 넘으면 한 번 알려 줄 걸음 수
     let over = false;
-    let sunk = false;
     let size = {};
+    let clock = 0; // 지금(초)
+    let landed = 0; // 마지막으로 내려선 때
+    let rush = 0; // 쉬지 않고 이어서 뛴 횟수
+    let cheer = -9; // 명소에 닿아 기뻐하기 시작한 때
+    let lost; // 진 까닭(why)과 때(at), 튕겨 나갈 쪽(way)
+    let bits = []; // 발밑 먼지와 물방울처럼 잠깐 날리는 것들
     let last;
     let hold; // 손가락이 처음 닿은 자리
 
@@ -1265,13 +1271,110 @@ if (typeof document !== 'undefined') {
       $('cross-count').textContent = `${game.top}걸음 · 엽전 ${game.coins}개`;
       $('cross-best').textContent = trip ? `목표 ${GATE}걸음` : !rival ? `최고 ${Math.max(walked, game.top)}걸음` : game.top > rival ? '친구를 이겼어용!' : `친구 ${rival}걸음`;
     };
+    const groundOf = row => topOf(row) + ROW - 8; // 그 줄에 선 발바닥의 높이
+    // 조아용 둘레에 흩뿌린다. up 은 발바닥에서 얼마나 위인지, rise 는 위로 솟는 빠르기
+    const scatter = (count, colors, { up = 0, wide = 70, rise = 70, fall = 260, life = 0.5, size = 4.5, ...more } = {}) => {
+      if (calm) return;
+      for (let n = 0; n < count; n++) {
+        bits.push({ x: game.x + (Math.random() - 0.5) * 20, row: game.row, up, fast: (Math.random() - 0.5) * 2 * wide, rise: rise * (0.5 + Math.random()), fall, life, born: clock, size, color: colors[n % colors.length], ...more });
+      }
+    };
+    const ring = () => scatter(1, ['#fff'], { wide: 0, rise: 0, fall: 0, life: 0.6, ring: true });
+    const DUST = { grass: ['#6fa84a', '#fff6c9'], roll: ['#b88d4c', '#fff0d0'], sled: ['#b9cde4', '#dbe8f5'], water: ['#fff', '#bfe9f6'] };
+    const land = () => {
+      const { kind } = laneAt(game, game.row);
+      rush = clock - landed < 0.32 ? rush + 1 : 0;
+      landed = clock;
+      scatter(kind === 'water' ? 6 : 5, DUST[kind]);
+      if (kind === 'water') ring();
+      if (rush > 2) scatter(3, ['#fff'], { wide: 0, rise: 0, fall: 0, life: 0.3, streak: true }); // 이어서 빨리 가면 바람을 가른다
+    };
+    const paintBits = () => {
+      bits = bits.filter(({ born, life }) => clock - born < life);
+      for (const { x, row, up, fast, rise, fall, life, born, size: dot, color, ring: wave, streak, text } of bits) {
+        const age = clock - born;
+        const at = x + fast * age;
+        const y = groundOf(row) - up - rise * age + fall * age * age / 2;
+        pen.globalAlpha = 1 - age / life;
+        pen.fillStyle = pen.strokeStyle = color;
+        pen.lineWidth = 3;
+        if (text) {
+          pen.font = '22px Jua, sans-serif';
+          pen.lineWidth = 5;
+          pen.strokeStyle = '#fff';
+          pen.strokeText(text, at, y);
+          pen.fillText(text, at, y);
+        } else if (wave) {
+          pen.beginPath();
+          pen.ellipse(x, y, 14 + age * 50, 5 + age * 18, 0, 0, 7);
+          pen.stroke();
+        } else if (streak) pen.fillRect(x - 1.5, y + 6, 3, 26);
+        else shape(pen, color, () => pen.arc(at, y, dot, 0, 7), 0);
+      }
+      pen.globalAlpha = 1;
+    };
+    // 무서운 까닭: 눈썰매가 오면 '!', 구르는 것이나 먹구름이 바짝 오면 '~'
+    const fearOf = lane => {
+      if (!game.going || over) return;
+      if (lane.kind === 'sled' && warnAt(lane, game.time)) return '!';
+      const close = lane.kind === 'roll' && itemsAt(lane, game.time).some(({ left, right }) => lane.speed > 0 ? right < game.x && game.x - right < 50 : left > game.x && left - game.x < 50);
+      if (close || game.row - game.cam < 0.9) return '~';
+    };
     const paintMe = () => {
-      if (sunk) return;
+      const lane = laneAt(game, game.row);
       const part = Math.min(game.hop, 1);
-      const x = game.from.x + (game.x - game.from.x) * part;
-      const y = topOf(game.from.row + (game.row - game.from.row) * part) + ROW - 8;
-      shape(pen, 'rgb(23 56 46 / .2)', () => pen.ellipse(x, y, 17, 6, 0, 0, 7), 0);
-      paintFriend(pen, who, x, y - Math.sin(Math.PI * part) * 20, 62);
+      let x = game.from.x + (game.x - game.from.x) * part;
+      const y = groundOf(game.from.row + (game.row - game.from.row) * part);
+      const gone = lost ? clock - lost.at : 0;
+      let up = Math.sin(Math.PI * part) * 24;
+      let turn = 0;
+      let high = 0; // 도는 가운데의 높이. 0이면 발바닥
+      if (!calm) {
+        const side = Math.sign(game.x - game.from.x) * (Math.abs(game.x - game.from.x) > 20);
+        turn = Math.sin(Math.PI * part) * (side ? side * 0.3 : game.row % 2 ? 0.2 : -0.2); // 가는 쪽으로 기울고, 앞으로 갈 때는 좌우로 번갈아 기운다
+        const rest = clock - landed;
+        if (part === 1 && !lost) {
+          if (rest < 0.16) up += Math.sin(rest / 0.16 * Math.PI) * 4; // 내려서면 한 번 통 튄다
+          else if (lane.kind === 'water') turn += Math.sin(clock * 5) * 0.09; // 통나무 위에서 기우뚱
+          else if (rest > 0.6) { // 기다릴 때는 까딱까딱
+            turn += Math.sin(clock * 4) * 0.1;
+            up += Math.abs(Math.sin(clock * 4)) * 4;
+          }
+          if (fearOf(lane)) x += Math.sin(clock * 70) * 1.3;
+        }
+        const joy = clock - cheer;
+        if (joy < 0.35) { // 기다리던 조아용이 뛰어와 자리를 잇는다
+          x += (centerOf(5) - game.x) * (1 - joy / 0.35);
+          up += Math.sin(joy / 0.35 * Math.PI) * 30;
+        } else if (joy < 1.2) {
+          up += Math.abs(Math.sin((joy - 0.35) * 7.4)) * 18;
+          turn += Math.sin((joy - 0.35) * 14.8) * 0.14;
+        }
+        if (lost?.way) { // 빙글빙글 튕겨 나간다
+          x += lost.way * gone * 190;
+          up += 260 * gone - 330 * gone * gone;
+          turn += lost.way * gone * 11;
+          high = 31;
+        }
+      }
+      if (lost?.why === 'water' && (calm || gone > 0.6)) return;
+      if (!lost || lost.why === 'cloud') shape(pen, 'rgb(23 56 46 / .2)', () => pen.ellipse(x, y, Math.max(17 - up / 5, 7), Math.max(6 - up / 14, 3), 0, 0, 7), 0);
+      pen.save();
+      if (lost?.why === 'water') { // 물에 잠긴 데는 안 보인다
+        pen.beginPath();
+        pen.rect(-FAR, 0, FAR * 3, y);
+        pen.clip();
+        up = -gone * 110;
+      }
+      pen.translate(x, y - up - high);
+      pen.rotate(turn);
+      paintFriend(pen, who, 0, high, 62);
+      pen.restore();
+      if (fearOf(lane) !== '!') return;
+      shape(pen, '#fffdf4', () => pen.arc(x + 24, y - up - 66, 12, 0, 7), 2.5);
+      pen.fillStyle = '#e0483e';
+      pen.font = '19px Jua, sans-serif';
+      pen.fillText('!', x + 24, y - up - 65);
     };
     const paint = () => {
       const { time } = game;
@@ -1290,7 +1393,9 @@ if (typeof document !== 'undefined') {
         const middle = y + ROW / 2;
         if (lane.gate) {
           const spot = spotAt(lane.gate);
-          if (row > game.top) paintFriend(pen, spot, centerOf(5), y + ROW - 6, 66); // 여기서 기다리다 이어서 걷는다
+          const bob = calm ? 0 : Math.abs(Math.sin(clock * 5)) * 5;
+          if (row > game.top) paintFriend(pen, spot, centerOf(5), y + ROW - 6 - bob, 66); // 여기서 폴짝거리며 기다리다 이어서 걷는다
+          else if (lane.rest) paintFriend(pen, lane.rest, centerOf(5), y + ROW - 6, 62); // 다 걸은 조아용은 여기서 쉰다
           pen.font = '19px Jua, sans-serif';
           const wide = pen.measureText(spot.place).width + 24;
           const x = Math.max(centerOf(1.4), wide / 2 + 6);
@@ -1318,7 +1423,8 @@ if (typeof document !== 'undefined') {
         }
         if (row === game.row) paintMe();
       }
-      paintCloud(pen, size.tall - ROW / 2, time);
+      paintBits();
+      paintCloud(pen, size.tall - ROW / 2 - (lost?.why === 'cloud' ? Math.min((clock - lost.at) * 4, 1) * 75 : 0), time); // 잡히면 먹구름이 덮친다
     };
     const puff = () => burst($('track'), `${(size.left + game.x * size.scale) / canvas.width * 100}%`, `${(topOf(game.row) + ROW / 2) / size.tall * 100}%`, ['var(--horn)', '#fff', '#ff7fae', '#3fb4e5']);
     const WHY = { roll: '쿵! 부딪혔어용!', sled: '슝! 눈썰매였어용!', water: '풍덩! 개울에 빠졌어용!', cloud: '먹구름에 잡혔어용!' };
@@ -1326,7 +1432,12 @@ if (typeof document !== 'undefined') {
       const { top, coins } = game;
       const gate = Math.floor(top / GATE);
       over = true;
-      sunk = why === 'water';
+      const lane = laneAt(game, game.row);
+      lost = { why, at: clock, way: why === 'roll' ? Math.sign(lane.speed) : why === 'sled' ? lane.way : 0 };
+      if (why === 'water') {
+        ring();
+        scatter(16, DUST.water, { wide: 90, rise: 190, fall: 520, life: 0.7, size: 5 });
+      } else scatter(10, ['#ffd95a', '#fff'], { up: 34, wide: 130, rise: 120, life: 0.6, size: 5 });
       if (!trip && top > walked) save({ ...load(), walked: top });
       puff();
       if (!calm) $('track').animate([{ translate: '0 0' }, { translate: '8px 0' }, { translate: '-8px 0' }, { translate: '4px 0' }, { translate: '0 0' }], 300);
@@ -1348,16 +1459,24 @@ if (typeof document !== 'undefined') {
     const meet = news => {
       count();
       if (WHY[news]) return finish(news);
-      if (news === 'coin') beep(880, 0.12, 0.14);
+      if (news === 'coin') {
+        beep(880, 0.12, 0.14);
+        scatter(8, ['#ffd95a', '#fff3c4'], { up: 30, wide: 90, rise: 110 });
+        scatter(1, [INK], { up: 74, wide: 0, rise: 40, fall: 0, life: 0.7, text: '+1' });
+      }
       if (news === 'gate') {
         const spot = spotAt(game.top / GATE);
         shout($('cross-banner'), `${spot.place} 도착!`);
         puff();
         if (trip) {
+          cheer = clock - 0.35;
+          laneAt(game, game.row).rest = spot; // 기다리던 조아용과 함께 기뻐한다
           over = true;
           return trip.win();
         }
+        laneAt(game, game.row).rest = who;
         who = spot;
+        cheer = clock;
       }
       if (trip || !target || game.top <= target) return;
       target = 0;
@@ -1365,15 +1484,19 @@ if (typeof document !== 'undefined') {
     };
     const frame = time => {
       if (!alive()) return;
+      clock = time / 1000;
       // 다른 창을 보고 와도 한꺼번에 흐르지 않게 하고, 느린 화면에서는 잘게 나눠 센다
       for (let left = Math.min((time - (last ?? time)) / 1000, 0.1); left > 0 && !over; left -= 1 / 60) {
+        const { hop } = game;
         const news = stride(game, Math.min(left, 1 / 60));
+        if (hop < 1 && (game.hop >= 1 || game.hop < hop)) land();
         if (news) meet(news);
       }
       last = time;
+      if (!calm && fearOf(laneAt(game, game.row)) && Math.random() < 0.12) scatter(1, ['#6fc3ee'], { up: 56, wide: 60, rise: 50, size: 3 }); // 식은땀
       fit();
       paint();
-      if (!over) requestAnimationFrame(frame);
+      if (!over || $('cross-end').hidden) requestAnimationFrame(frame); // 진 뒤에도 튕겨 나가는 모습까지
     };
     const move = (side, ahead) => {
       if (over || !alive()) return;
